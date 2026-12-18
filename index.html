@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#182a3a">
-  <meta name="description" content="Hayot Hisobi — shaxsiy hayot va hisob-kitob tizimi">
+  <meta name="description" content="Hayot Hisobi — şaxsiy hayot va hisob-kitob tizimi">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
@@ -12,12 +12,12 @@
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="#" aria-label="Hayot Hisobi bosh sahifa">
+    <a class="brand" href="#" aria-label="Hayot Hisobi boş sahifa">
       <span class="brand-mark">H</span>
-      <span><b>HAYOT HISOBI</b><small>Shaxsiy boshqaruv tizimi</small></span>
+      <span><b>HAYOT HISOBI</b><small>Şaxsiy boşqaruv tizimi</small></span>
     </a>
     <div class="top-actions">
-      <span id="connection" class="status"><i></i> Tekshirilmoqda</span>
+      <span id="connection" class="status"><i></i> Tekşirilmoqda</span>
       <button id="exportBtn" class="button button-quiet" type="button">Zaxira nusxasi</button>
     </div>
   </header>
@@ -32,40 +32,40 @@
       <div class="date-pill" id="todayDate"></div>
     </section>
 
-    <section class="summary-grid" aria-label="Umumiy ko‘rsatkichlar">
-      <article class="summary-card"><span>Moliyaviy balans</span><strong id="balance">0 so‘m</strong><small>Jami daromad − jami xarajat</small></article>
-      <article class="summary-card"><span>Daromad</span><strong id="income" class="positive">0 so‘m</strong><small>Barcha kiritilgan tushumlar</small></article>
-      <article class="summary-card"><span>Xarajat</span><strong id="expense" class="negative">0 so‘m</strong><small>Barcha kiritilgan sarflar</small></article>
+    <section class="summary-grid" aria-label="Umumiy körsatkiçlar">
+      <article class="summary-card"><span>Moliyaviy balans</span><strong id="balance">0 söm</strong><small>Jami daromad − jami xarajat</small></article>
+      <article class="summary-card"><span>Daromad</span><strong id="income" class="positive">0 söm</strong><small>Barça kiritilgan tuşumlar</small></article>
+      <article class="summary-card"><span>Xarajat</span><strong id="expense" class="negative">0 söm</strong><small>Barça kiritilgan sarflar</small></article>
       <article class="summary-card"><span>Bugungi qaydlar</span><strong id="recordCount">0</strong><small>Moliyaviy va kundalik yozuvlar</small></article>
     </section>
 
-    <nav class="tabs" aria-label="Asosiy bo‘limlar">
+    <nav class="tabs" aria-label="Asosiy bölimlar">
       <button class="tab active" data-tab="overview">Umumiy</button>
       <button class="tab" data-tab="finance">Moliya</button>
       <button class="tab" data-tab="daily">Kundalik</button>
-      <button class="tab" data-tab="custom">Shaxsiy bo‘limlar</button>
+      <button class="tab" data-tab="custom">Şaxsiy bölimlar</button>
       <button class="tab" data-tab="reports">Hisobotlar</button>
     </nav>
 
     <section id="overview" class="panel active">
-      <div class="section-heading"><div><p class="eyebrow">BOSHLASH</p><h2>Tezkor qayd</h2></div><span class="subtle-tag">Qo‘lda kiritish</span></div>
+      <div class="section-heading"><div><p class="eyebrow">BOŞLAŞ</p><h2>Tezkor qayd</h2></div><span class="subtle-tag">Qölda kiritiş</span></div>
       <form id="quickForm" class="form-card">
         <div class="field"><label for="quickType">Qayd turi</label><select id="quickType"><option value="expense">Xarajat</option><option value="income">Daromad</option></select></div>
         <div class="field"><label for="quickCategory">Kategoriya</label><select id="quickCategory"></select></div>
-        <div class="field"><label for="quickAmount">Summa (so‘m)</label><input id="quickAmount" type="number" min="1" step="1" placeholder="Masalan, 50000" required></div>
+        <div class="field"><label for="quickAmount">Summa (söm)</label><input id="quickAmount" type="number" min="1" step="1" placeholder="Masalan, 50000" required></div>
         <div class="field"><label for="quickDate">Sana</label><input id="quickDate" type="date" required></div>
-        <div class="field field-wide"><label for="quickNote">Izoh (ixtiyoriy)</label><input id="quickNote" maxlength="180" placeholder="Masalan, tushlik uchun"></div>
-        <button class="button button-primary" type="submit">+ Hisobga qo‘shish</button>
+        <div class="field field-wide"><label for="quickNote">İzoh (ixtiyoriy)</label><input id="quickNote" maxlength="180" placeholder="Masalan, tuşlik uçun"></div>
+        <button class="button button-primary" type="submit">+ Hisobga qöşiş</button>
       </form>
       <div class="two-col">
-        <article class="content-card"><div class="section-heading compact"><h3>So‘nggi moliyaviy yozuvlar</h3><button class="text-button" data-go="finance">Barchasi</button></div><div id="recentFinance" class="entry-list empty">Hozircha yozuv yo‘q.</div></article>
-        <article class="content-card"><div class="section-heading compact"><h3>Bugungi kundalik</h3><button class="text-button" data-go="daily">Kiritish</button></div><div id="todaySummary" class="daily-preview empty">Bugun uchun kundalik ma’lumot kiritilmagan.</div></article>
+        <article class="content-card"><div class="section-heading compact"><h3>Sönggi moliyaviy yozuvlar</h3><button class="text-button" data-go="finance">Barçasi</button></div><div id="recentFinance" class="entry-list empty">Hozirça yozuv yöq.</div></article>
+        <article class="content-card"><div class="section-heading compact"><h3>Bugungi kundalik</h3><button class="text-button" data-go="daily">Kiritiş</button></div><div id="todaySummary" class="daily-preview empty">Bugun uçun kundalik ma’lumot kiritilmagan.</div></article>
       </div>
     </section>
 
     <section id="finance" class="panel">
       <div class="section-heading"><div><p class="eyebrow">PUL OQIMI</p><h2>Moliya</h2></div></div>
-      <div id="financeList" class="content-card entry-list empty">Moliyaviy yozuvlar hali yo‘q.</div>
+      <div id="financeList" class="content-card entry-list empty">Moliyaviy yozuvlar hali yöq.</div>
     </section>
 
     <section id="daily" class="panel">
@@ -74,36 +74,36 @@
         <div class="field"><label for="dailyDate">Sana</label><input id="dailyDate" type="date" required></div>
         <div class="field"><label for="weight">Vazn (kg)</label><input id="weight" type="number" min="0" max="500" step="0.1" placeholder="Masalan, 90"></div>
         <div class="field"><label for="sleep">Uyqu (soat)</label><input id="sleep" type="number" min="0" max="24" step="0.25" placeholder="Masalan, 7.5"></div>
-        <div class="field"><label for="workHours">Ish (soat)</label><input id="workHours" type="number" min="0" max="24" step="0.25" placeholder="Masalan, 8"></div>
+        <div class="field"><label for="workHours">İş (soat)</label><input id="workHours" type="number" min="0" max="24" step="0.25" placeholder="Masalan, 8"></div>
         <div class="field"><label for="calories">Kaloriya (kkal)</label><input id="calories" type="number" min="0" step="1" placeholder="Masalan, 2100"></div>
         <div class="field field-wide"><label for="dailyNote">Kun haqida izoh</label><textarea id="dailyNote" rows="3" maxlength="1000" placeholder="Bugungi holat, muhim voqealar..."></textarea></div>
-        <button class="button button-primary" type="submit">Kundalikni saqlash</button>
+        <button class="button button-primary" type="submit">Kundalikni saqlaş</button>
       </form>
-      <div class="content-card"><h3>Oldingi kundaliklar</h3><div id="dailyList" class="entry-list empty">Hozircha kundalik yo‘q.</div></div>
+      <div class="content-card"><h3>Oldingi kundaliklar</h3><div id="dailyList" class="entry-list empty">Hozirça kundalik yöq.</div></div>
     </section>
 
     <section id="custom" class="panel">
-      <div class="section-heading"><div><p class="eyebrow">MOSLASHUVCHAN TIZIM</p><h2>Shaxsiy bo‘limlar</h2></div></div>
+      <div class="section-heading"><div><p class="eyebrow">MOSLAŞUVÇAN TIZIM</p><h2>Şaxsiy bölimlar</h2></div></div>
       <form id="customSectionForm" class="form-card compact-form">
-        <div class="field"><label for="sectionName">Bo‘lim nomi</label><input id="sectionName" maxlength="60" placeholder="Masalan, Kitob o‘qish" required></div>
-        <div class="field"><label for="sectionType">Ma’lumot turi</label><select id="sectionType"><option value="number">Miqdor</option><option value="money">Pul (so‘m)</option><option value="duration">Vaqt (daqiqa)</option><option value="text">Matn</option><option value="boolean">Ha / Yo‘q</option></select></div>
-        <button class="button button-primary" type="submit">+ Bo‘lim yaratish</button>
+        <div class="field"><label for="sectionName">Bölim nomi</label><input id="sectionName" maxlength="60" placeholder="Masalan, Kitob öqiş" required></div>
+        <div class="field"><label for="sectionType">Ma’lumot turi</label><select id="sectionType"><option value="number">Miqdor</option><option value="money">Pul (söm)</option><option value="duration">Vaqt (daqiqa)</option><option value="text">Matn</option><option value="boolean">Ha / Yöq</option></select></div>
+        <button class="button button-primary" type="submit">+ Bölim yaratiş</button>
       </form>
-      <div id="customSections" class="custom-grid empty">Hali shaxsiy bo‘lim yaratilmagan.</div>
+      <div id="customSections" class="custom-grid empty">Hali şaxsiy bölim yaratilmagan.</div>
     </section>
 
     <section id="reports" class="panel">
       <div class="section-heading"><div><p class="eyebrow">TAHLIL</p><h2>Hisobotlar</h2></div></div>
       <div class="summary-grid report-grid">
-        <article class="summary-card"><span>Jami daromad</span><strong id="reportIncome" class="positive">0 so‘m</strong></article>
-        <article class="summary-card"><span>Jami xarajat</span><strong id="reportExpense" class="negative">0 so‘m</strong></article>
+        <article class="summary-card"><span>Jami daromad</span><strong id="reportIncome" class="positive">0 söm</strong></article>
+        <article class="summary-card"><span>Jami xarajat</span><strong id="reportExpense" class="negative">0 söm</strong></article>
         <article class="summary-card"><span>Moliyaviy yozuvlar</span><strong id="reportTransactions">0</strong></article>
         <article class="summary-card"><span>Kundaliklar</span><strong id="reportDaily">0</strong></article>
       </div>
-      <div class="content-card"><h3>Ma’lumotlarni eksport qilish</h3><p class="muted">CSV fayllari Excel va boshqa elektron jadvallarda ochiladi. To‘liq zaxira nusxasi JSON formatida yaratiladi.</p><div class="export-actions"><button id="csvFinance" class="button button-secondary">Moliya CSV</button><button id="csvDaily" class="button button-secondary">Kundalik CSV</button><button id="jsonExport" class="button button-primary">To‘liq JSON zaxira</button><label class="button button-secondary file-button">Zaxirani tiklash<input id="jsonImport" type="file" accept="application/json"></label></div></div>
-      <p class="privacy-note"><b>Maxfiylik:</b> ushbu dastlabki versiyada ma’lumotlar shu qurilmaning brauzer xotirasida saqlanadi. Brauzer ma’lumotlarini tozalashdan oldin zaxira nusxasini yuklab oling. Hozircha login va bulutli sinxronlash ulanmagan.</p>
+      <div class="content-card"><h3>Ma’lumotlarni eksport qiliş</h3><p class="muted">CSV fayllari Excel va boşqa elektron jadvallarda oçiladi. Töliq zaxira nusxasi JSON formatida yaratiladi.</p><div class="export-actions"><button id="csvFinance" class="button button-secondary">Moliya CSV</button><button id="csvDaily" class="button button-secondary">Kundalik CSV</button><button id="jsonExport" class="button button-primary">Töliq JSON zaxira</button><label class="button button-secondary file-button">Zaxirani tiklaş<input id="jsonImport" type="file" accept="application/json"></label></div></div>
+      <p class="privacy-note"><b>Maxfiylik:</b> uşbu dastlabki versiyada ma’lumotlar şu qurilmaning brauzer xotirasida saqlanadi. Brauzer ma’lumotlarini tozalasdan oldin zaxira nusxasini yuklab oling. Hozirça login va bulutli sinxronlas ulanmagan.</p>
     </section>
-    <footer>Hayot Hisobi · Shaxsiy foydalanish uchun · 1.0.0</footer>
+    <footer>Hayot Hisobi · Şaxsiy foydalanış uçun · 1.0.0</footer>
   </main>
   <div id="toast" role="status" aria-live="polite"></div>
   <script src="app.js"></script>
