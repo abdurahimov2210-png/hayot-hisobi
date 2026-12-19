@@ -1,11 +1,9 @@
 {
   "name": "Hayot Hisobi",
   "short_name": "Hayot Hisobi",
-  "description": "Shaxsiy hayot va hisob-kitob tizimi",
-  "lang": "uz",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#f3f5f7",
+  "background_color": "#111820",
   "theme_color": "#182a3a",
   "icons": [
     {
