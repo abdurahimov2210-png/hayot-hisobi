@@ -1,4 +1,4 @@
-const CACHE = "hayot-hisobi-v1.2";
+const CACHE = "hayot-hisobi-v1.3";
 const ASSETS = [
   "./",
   "./index.html",
