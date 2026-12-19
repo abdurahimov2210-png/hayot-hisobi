@@ -1,8 +1,10 @@
-const DB_NAME = "hayot-hisobi-db";
-const DB_VERSION = 2;
+const APP_VERSION = "2.0";
+const DB_NAME = "hayot-hisobi-db-v2";
+const DB_VERSION = 1;
 let db;
+
 const $ = (id) => document.getElementById(id);
-const money = (n) => new Intl.NumberFormat("uz-UZ", { maximumFractionDigits: 0 }).format(n) + " söm";
+const money = (n) => new Intl.NumberFormat("uz-UZ", { maximumFractionDigits: 0 }).format(Number(n) || 0) + " so‘m";
 const today = () => new Date().toLocaleDateString("sv-SE");
 const dateLabel = (value) => value ? new Date(value + "T12:00:00").toLocaleDateString("uz-UZ", { day: "numeric", month: "long", year: "numeric" }) : "";
 const safe = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -12,7 +14,8 @@ function toast(message) {
   if (!el) return;
   el.textContent = message;
   el.classList.add("show");
-  setTimeout(() => el.classList.remove("show"), 2400);
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.remove("show"), 2400);
 }
 
 function openDB() {
@@ -125,7 +128,7 @@ function renderPlannerVisuals(fin, recurring = []) {
   const badge = $("plannerDeltaBadge");
   if (badge) {
     const sign = finalDelta > 0 ? "+" : "";
-    badge.textContent = `Prognoz: ${sign}${new Intl.NumberFormat("uz-UZ", { maximumFractionDigits: 0 }).format(finalDelta)} söm`;
+    badge.textContent = `Prognoz: ${sign}${new Intl.NumberFormat("uz-UZ", { maximumFractionDigits: 0 }).format(finalDelta)} so‘m`;
   }
 
   renderSingleDonut(totalInc, totalExp, finalDelta);
@@ -261,8 +264,8 @@ function renderRecurringList(recurring) {
   const list = [...(Array.isArray(recurring) ? recurring : [])].sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")) || b.id - a.id);
   el.className = "entry-list" + (list.length ? "" : " empty");
   el.innerHTML = list.length
-    ? list.map(x => `<div class="entry-row"><div><div class="entry-title">${safe(x.title)}</div><div class="entry-meta">${dateLabel(x.date)} · ${x.type === "income" ? "Kutilayotgan daromad" : "Doimiy xarajat"}</div></div><div class="entry-amount ${x.type === "income" ? "positive" : "negative"}">${x.type === "income" ? "+" : "−"}${money(x.amount)}</div><button class="text-button" data-delete-recurring="${x.id}">Öçiriş</button></div>`).join("")
-    : "Hozirça rejalashtirilgan qayd yöq.";
+    ? list.map(x => `<div class="entry-row"><div><div class="entry-title">${safe(x.title)}</div><div class="entry-meta">${dateLabel(x.date)} · ${x.type === "income" ? "Kutilayotgan daromad" : "Doimiy xarajat"}</div></div><div class="entry-amount ${x.type === "income" ? "positive" : "negative"}">${x.type === "income" ? "+" : "−"}${money(x.amount)}</div><button class="text-button" data-delete-recurring="${x.id}">O‘chirish</button></div>`).join("")
+    : "Hozircha rejalashtirilgan qayd yo‘q.";
 }
 
 async function render() {
@@ -273,8 +276,8 @@ async function render() {
     all("customEntries"),
     all("recurring"),
   ]);
-  const inc = fin.filter(x => x.type === "income").reduce((s, x) => s + x.amount, 0);
-  const exp = fin.filter(x => x.type === "expense").reduce((s, x) => s + x.amount, 0);
+  const inc = fin.filter(x => x.type === "income").reduce((s, x) => s + (Number(x.amount) || 0), 0);
+  const exp = fin.filter(x => x.type === "expense").reduce((s, x) => s + (Number(x.amount) || 0), 0);
   if ($("reportIncome")) $("reportIncome").textContent = money(inc);
   if ($("reportExpense")) $("reportExpense").textContent = money(exp);
   if ($("reportTransactions")) $("reportTransactions").textContent = fin.length;
@@ -284,49 +287,49 @@ async function render() {
 
   const recent = [...fin].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id).slice(0, 6);
   $("recentFinance").className = "entry-list" + (recent.length ? "" : " empty");
-  $("recentFinance").innerHTML = recent.length ? recent.map(x => entryHTML(x, true)).join("") : "Hozirça yozuv yöq.";
+  $("recentFinance").innerHTML = recent.length ? recent.map(x => entryHTML(x, true)).join("") : "Hozircha yozuv yo‘q.";
 
   const full = [...fin].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
   $("financeList").className = "content-card entry-list" + (full.length ? "" : " empty");
-  $("financeList").innerHTML = full.length ? full.map(x => entryHTML(x, false)).join("") : "Moliyaviy yozuvlar hali yöq.";
+  $("financeList").innerHTML = full.length ? full.map(x => entryHTML(x, false)).join("") : "Moliyaviy yozuvlar hali yo‘q.";
 
   const td = daily.find(x => x.date === today());
   $("todaySummary").className = td ? "daily-preview" : "daily-preview empty";
-  $("todaySummary").innerHTML = td ? dailyPreview(td) : "Bugun uçun kundalik ma’lumot kiritilmagan.";
+  $("todaySummary").innerHTML = td ? dailyPreview(td) : "Bugun uchun kundalik ma’lumot kiritilmagan.";
 
   const sortedDaily = [...daily].sort((a, b) => b.date.localeCompare(a.date));
   $("dailyList").className = "entry-list" + (sortedDaily.length ? "" : " empty");
   $("dailyList").innerHTML = sortedDaily.length
-    ? sortedDaily.map(x => `<div class="entry-row"><div><div class="entry-title">${dateLabel(x.date)}</div><div class="entry-meta">${safe(x.note || "İzoh yöq")}</div></div><div class="entry-amount">${x.weight ? safe(x.weight) + " kg" : "—"}</div><button class="text-button" data-delete-daily="${safe(x.date)}">Öçiriş</button></div>`).join("")
-    : "Hozirça kundalik yöq.";
+    ? sortedDaily.map(x => `<div class="entry-row"><div><div class="entry-title">${dateLabel(x.date)}</div><div class="entry-meta">${safe(x.note || "Izoh yo‘q")}</div></div><div class="entry-amount">${x.weight ? safe(x.weight) + " kg" : "—"}</div><button class="text-button" data-delete-daily="${safe(x.date)}">O‘chirish</button></div>`).join("")
+    : "Hozircha kundalik yo‘q.";
 
   $("customSections").className = "custom-grid" + (sections.length ? "" : " empty");
   $("customSections").innerHTML = sections.length
     ? sections.map(s => {
         const values = custom.filter(e => e.sectionId === s.id).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4);
-        return `<article class="custom-card"><h3>${safe(s.name)}</h3><p>${typeLabel(s.type)} · ${values.length} ta sönggi qayd</p><form data-custom-form="${s.id}"><input name="value" aria-label="${safe(s.name)} qiymati" placeholder="${s.type === "text" ? "Matn kiritinğ" : "Qiymat kiritinğ"}" ${s.type === "number" || s.type === "money" || s.type === "duration" ? 'type="number" step="any"' : ""} required><button class="button button-secondary">Saqlaş</button></form>${values.map(v => `<div class="entry-meta" style="margin-top:7px">${dateLabel(v.date)} · ${safe(v.value)}</div>`).join("")}</article>`;
+        return `<article class="custom-card"><h3>${safe(s.name)}</h3><p>${typeLabel(s.type)} · ${values.length} ta so‘nggi qayd</p><form data-custom-form="${s.id}"><input name="value" aria-label="${safe(s.name)} qiymati" placeholder="${s.type === "text" ? "Matn kiriting" : "Qiymat kiriting"}" ${s.type === "number" || s.type === "money" || s.type === "duration" ? 'type="number" step="any"' : ""} required><button class="button button-secondary">Saqlash</button></form>${values.map(v => `<div class="entry-meta" style="margin-top:7px">${dateLabel(v.date)} · ${safe(v.value)}</div>`).join("")}</article>`;
       }).join("")
-    : "Hali şaxsiy bölim yaratilmagan.";
+    : "Hali shaxsiy bo‘lim yaratilmagan.";
 
   renderPlannerVisuals(fin, recurring);
 }
 
 function typeLabel(t) {
-  return ({ number: "Miqdor", money: "Pul (söm)", duration: "Vaqt (daqiqa)", text: "Matn", boolean: "Ha / Yöq" })[t] || t;
+  return ({ number: "Miqdor", money: "Pul (so‘m)", duration: "Vaqt (daqiqa)", text: "Matn", boolean: "Ha / Yo‘q" })[t] || t;
 }
 
 function entryHTML(x, compact) {
-  return `<div class="entry-row"><div><div class="entry-title">${safe(x.category)}</div><div class="entry-meta">${dateLabel(x.date)}${x.note ? " · " + safe(x.note) : ""}</div></div><div class="entry-amount ${x.type === "income" ? "positive" : "negative"}">${x.type === "income" ? "+" : "−"}${money(x.amount)}</div>${compact ? "" : `<button class="text-button" data-delete-finance="${x.id}">Öçiriş</button>`}</div>`;
+  return `<div class="entry-row"><div><div class="entry-title">${safe(x.category)}</div><div class="entry-meta">${dateLabel(x.date)}${x.note ? " · " + safe(x.note) : ""}</div></div><div class="entry-amount ${x.type === "income" ? "positive" : "negative"}">${x.type === "income" ? "+" : "−"}${money(x.amount)}</div>${compact ? "" : `<button class="text-button" data-delete-finance="${x.id}">O‘chirish</button>`}</div>`;
 }
 
 function dailyPreview(x) {
-  return [["Vazn", x.weight ? x.weight + " kg" : "—"], ["Uyqu", x.sleep ? x.sleep + " soat" : "—"], ["İş", x.workHours ? x.workHours + " soat" : "—"], ["Kaloriya", x.calories ? x.calories + " kkal" : "—"]]
+  return [["Vazn", x.weight ? x.weight + " kg" : "—"], ["Uyqu", x.sleep ? x.sleep + " soat" : "—"], ["Ish", x.workHours ? x.workHours + " soat" : "—"], ["Kaloriya", x.calories ? x.calories + " kkal" : "—"]]
     .map(([a, b]) => `<div class="mini-stat"><span>${a}</span><b>${safe(b)}</b></div>`).join("");
 }
 
 function updateCategories() {
   const income = $("quickType").value === "income";
-  const opts = income ? ["İş haqi", "Qöşimça daromad", "Sovğa", "Boşqa"] : ["Oziq-ovqat", "Transport", "Kiyim-keçak", "Ta’lim", "Soğliq", "Uy-rözğor", "Kommunal", "Boşqa"];
+  const opts = income ? ["Ish haqi", "Qo‘shimcha daromad", "Sovg‘a", "Boshqa"] : ["Oziq-ovqat", "Transport", "Kiyim-kechak", "Ta’lim", "Sog‘liq", "Uy-ro‘zg‘or", "Kommunal", "Boshqa"];
   $("quickCategory").innerHTML = opts.map(x => `<option>${x}</option>`).join("");
 }
 
@@ -348,7 +351,7 @@ function switchTab(name) {
 async function exportJSON() {
   const data = {
     app: "Hayot Hisobi",
-    version: 1.2,
+    version: APP_VERSION,
     exportedAt: new Date().toISOString(),
     finance: await all("finance"),
     daily: await all("daily"),
@@ -362,7 +365,7 @@ async function exportJSON() {
 async function importJSON(file) {
   const data = JSON.parse(await file.text());
   if (data.app !== "Hayot Hisobi" || !Array.isArray(data.finance) || !Array.isArray(data.daily) || !Array.isArray(data.sections) || !Array.isArray(data.customEntries)) {
-    throw new Error("Zaxira fayli formati nötö‘g‘ri");
+    throw new Error("Zaxira fayli formati noto‘g‘ri");
   }
   const stores = ["finance", "daily", "sections", "customEntries", "recurring"];
   for (const store of stores) {
@@ -428,7 +431,7 @@ async function init() {
       e.target.reset();
       $("recDate").value = today();
       await render();
-      toast("Reja qöşildi");
+      toast("Reja qo‘shildi");
     });
   }
 
@@ -457,7 +460,7 @@ async function init() {
     });
     e.target.reset();
     await render();
-    toast("Şaxsiy bölim yaratildi");
+    toast("Shaxsiy bo‘lim yaratildi");
   });
 
   document.addEventListener("submit", async e => {
@@ -467,8 +470,8 @@ async function init() {
     const sectionId = Number(id);
     const section = (await all("sections")).find(s => s.id === sectionId);
     const value = new FormData(e.target).get("value");
-    if (section.type === "boolean" && !["ha", "yöq", "yoq", "1", "0"].includes(String(value).toLowerCase())) {
-      toast("Ha yoki Yöq deb kiritinğ");
+    if (section.type === "boolean" && !["ha", "yo‘q", "yoq", "yöq", "1", "0"].includes(String(value).toLowerCase())) {
+      toast("Ha yoki Yo‘q deb kiriting");
       return;
     }
     await add("customEntries", {
@@ -479,7 +482,7 @@ async function init() {
     });
     e.target.reset();
     await render();
-    toast("Şaxsiy qayd saqlandi");
+    toast("Shaxsiy qayd saqlandi");
   });
 
   document.addEventListener("click", async e => {
@@ -491,19 +494,19 @@ async function init() {
     if (delFin) {
       await del("finance", Number(delFin.dataset.deleteFinance));
       await render();
-      toast("Yozuv öçirildi");
+      toast("Yozuv o‘chirildi");
     }
     const delRec = e.target.closest("[data-delete-recurring]");
     if (delRec) {
       await del("recurring", Number(delRec.dataset.deleteRecurring));
       await render();
-      toast("Reja öçirildi");
+      toast("Reja o‘chirildi");
     }
     const delDaily = e.target.closest("[data-delete-daily]");
     if (delDaily) {
       await del("daily", delDaily.dataset.deleteDaily);
       await render();
-      toast("Kundalik öçirildi");
+      toast("Kundalik o‘chirildi");
     }
   });
 
@@ -511,20 +514,20 @@ async function init() {
   $("jsonExport").addEventListener("click", exportJSON);
   $("csvFinance").addEventListener("click", async () => {
     const rows = await all("finance");
-    download("hayot-hisobi-moliya.csv", csv(rows.map(x => [x.date, x.type === "income" ? "Daromad" : "Xarajat", x.category, x.amount, x.note]), ["Sana", "Turi", "Kategoriya", "Summa (UZS)", "İzoh"]), "text/csv;charset=utf-8");
+    download("hayot-hisobi-moliya.csv", csv(rows.map(x => [x.date, x.type === "income" ? "Daromad" : "Xarajat", x.category, x.amount, x.note]), ["Sana", "Turi", "Kategoriya", "Summa (UZS)", "Izoh"]), "text/csv;charset=utf-8");
   });
   $("csvDaily").addEventListener("click", async () => {
     const rows = await all("daily");
-    download("hayot-hisobi-kundalik.csv", csv(rows.map(x => [x.date, x.weight, x.sleep, x.workHours, x.calories, x.note]), ["Sana", "Vazn (kg)", "Uyqu (soat)", "İş (soat)", "Kaloriya (kkal)", "İzoh"]), "text/csv;charset=utf-8");
+    download("hayot-hisobi-kundalik.csv", csv(rows.map(x => [x.date, x.weight, x.sleep, x.workHours, x.calories, x.note]), ["Sana", "Vazn (kg)", "Uyqu (soat)", "Ish (soat)", "Kaloriya (kkal)", "Izoh"]), "text/csv;charset=utf-8");
   });
   $("jsonImport").addEventListener("change", async e => {
     const f = e.target.files[0];
     if (!f) return;
-    if (!confirm("Tiklaş mavjud ma’lumotlarni zaxiradagi ma’lumotlar bilan almashtiradi. Davom etasizmi?")) return;
+    if (!confirm("Tiklash mavjud ma’lumotlarni zaxiradagi ma’lumotlar bilan almashtiradi. Davom etasizmi?")) return;
     try {
       await importJSON(f);
     } catch (err) {
-      toast(err.message || "Faylni öqişda xatolik");
+      toast(err.message || "Faylni o‘qishda xatolik");
     }
     e.target.value = "";
   });
@@ -535,9 +538,9 @@ async function init() {
 
   if ("serviceWorker" in navigator) {
     try {
-      await navigator.serviceWorker.register("./sw.js");
+      await navigator.serviceWorker.register("./sw.js?v=2.0");
     } catch (e) {
-      console.warn("Service worker röyxatdan ötmaydi", e);
+      console.warn("Service worker ro‘yxatdan o‘tmaydi", e);
     }
   }
 }
@@ -546,10 +549,10 @@ function updateConnection() {
   const el = $("connection");
   if (!el) return;
   el.classList.toggle("online", navigator.onLine);
-  el.innerHTML = `<i></i>${navigator.onLine ? "İnternet mavjud" : "Offline rejim"}`;
+  el.innerHTML = `<i></i>${navigator.onLine ? "Internet mavjud" : "Offline rejim"}`;
 }
 
 init().catch(err => {
   console.error(err);
-  toast("İlovani işga tuşirişda xatolik");
+  toast("Ilovani ishga tushirishda xatolik");
 });
