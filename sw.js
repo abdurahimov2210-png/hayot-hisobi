@@ -1,5 +1,5 @@
-const CACHE = "hayot-hisobi-v2.3.3";
-const ASSETS = ["./", "./index.html", "./styles.css?v=2.3.3", "./app.js?v=2.3.3", "./manifest.webmanifest", "./icons/icon.svg"];
+const CACHE = "hayot-hisobi-v3.0.0";
+const ASSETS = ["./", "./index.html", "./styles.css?v=3.0.0", "./app.js?v=3.0.0", "./manifest.webmanifest", "./icons/icon.svg"];
 
 self.addEventListener("install", event => {
   event.waitUntil(
