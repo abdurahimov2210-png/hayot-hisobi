@@ -1,12 +1,19 @@
-const APP_VERSION = "2.3.3";
+const APP_VERSION = "3.0.0";
 const DB_NAME = "hayot-hisobi-db-v2.1";
 const DB_VERSION = 1;
 let db;
+let isRendering = false;
 
 const $ = (id) => document.getElementById(id);
 const money = (n) => new Intl.NumberFormat("uz-UZ", { maximumFractionDigits: 0 }).format(Number(n) || 0) + " so‘m";
-const today = () => new Date().toLocaleDateString("sv-SE");
-const dateLabel = (value) => value ? new Date(value + "T12:00:00").toLocaleDateString("uz-UZ", { day: "numeric", month: "long", year: "numeric" }) : "";
+const today = () => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+};
+const dateLabel = (value) => {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(String(value).slice(0, 10))) return "";
+  return new Date(String(value).slice(0, 10) + "T12:00:00").toLocaleDateString("uz-UZ", { day: "numeric", month: "long", year: "numeric" });
+};
 const safe = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 const GAIN_BANDS_5PCT = [
@@ -34,18 +41,11 @@ const DEBT_BANDS_5PCT = [
 ];
 
 const isPositiveCash = (t) => t === "income" || t === "debt_taken";
-
-const TYPE_TITLE = {
-  expense: "Xarajat",
-  income: "Daromad",
-  debt_taken: "Olingan qarz",
-  debt_repaid: "Qaytarilgan qarz",
-};
+const TYPE_TITLE = { expense: "Xarajat", income: "Daromad", debt_taken: "Olingan qarz", debt_repaid: "Qaytarilgan qarz" };
 
 function isPendingEntry(item, todayStr = today()) {
   const d = String(item?.date || "").slice(0, 10);
-  if (!d) return false;
-  if (item?.status === "pending") return d > todayStr;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
   return d > todayStr;
 }
 
@@ -158,80 +158,51 @@ function getFinancialFeedback(realDelta, realInc, openDebt) {
   const base = Math.max(1, realInc, Math.abs(realDelta));
   const pct = (realDelta / base) * 100;
   const debtNote = openDebt > 0 ? ` · Qarz: ${money(openDebt)}` : "";
-
   if (realDelta < 0) {
-    const absPct = Math.abs(pct);
-    const band = pickBand(DEBT_BANDS_5PCT, absPct);
-    return {
-      tone: "negative",
-      bandLabel: band.label,
-      quote: band.quote,
-      sideText: `${new Intl.NumberFormat("uz-UZ", { maximumFractionDigits: 0 }).format(Math.abs(realDelta))} so‘m qarzdasan.`,
-      subText: `Pog‘ona: ${band.label}${debtNote}`
-    };
+    const band = pickBand(DEBT_BANDS_5PCT, Math.abs(pct));
+    return { tone: "negative", bandLabel: band.label, quote: band.quote, sideText: `${new Intl.NumberFormat("uz-UZ", { maximumFractionDigits: 0 }).format(Math.abs(realDelta))} so‘m qarzdasan.`, subText: `Pog‘ona: ${band.label}${debtNote}` };
   }
-
   const band = pickBand(GAIN_BANDS_5PCT, pct);
-  return {
-    tone: "positive",
-    bandLabel: band.label,
-    quote: band.quote,
-    sideText: `Balansingda ${new Intl.NumberFormat("uz-UZ", { maximumFractionDigits: 0 }).format(realDelta)} so‘m bor.`,
-    subText: `Pog‘ona: ${band.label}${debtNote}`
-  };
+  return { tone: "positive", bandLabel: band.label, quote: band.quote, sideText: `Balansingda ${new Intl.NumberFormat("uz-UZ", { maximumFractionDigits: 0 }).format(realDelta)} so‘m bor.`, subText: `Pog‘ona: ${band.label}${debtNote}` };
 }
 
 function renderPlannerVisuals(realFin, pendingFin = [], recurring = [], goals = []) {
   const entries = Array.isArray(realFin) ? realFin : [];
   const goalList = Array.isArray(goals) ? goals : [];
-
-  let realInc = 0;
-  let realExp = 0;
-  let debtTaken = 0;
-  let debtRepaid = 0;
+  let realInc = 0, realExp = 0, debtTaken = 0, debtRepaid = 0;
   const actualByDay = new Map();
 
   for (const item of entries) {
     const amt = Number(item.amount) || 0;
     const day = String(item.date || "").slice(0, 10);
     const pos = isPositiveCash(item.type);
-    if (pos) realInc += amt;
-    else realExp += amt;
-
+    if (pos) realInc += amt; else realExp += amt;
     if (item.type === "debt_taken") debtTaken += amt;
     if (item.type === "debt_repaid") debtRepaid += amt;
-
     if (day) {
       const prev = actualByDay.get(day) || { income: 0, expense: 0 };
-      if (pos) prev.income += amt;
-      else prev.expense += amt;
+      if (pos) prev.income += amt; else prev.expense += amt;
       actualByDay.set(day, prev);
     }
   }
 
   const futureMarkerDays = new Set();
-  for (const item of (Array.isArray(pendingFin) ? pendingFin : [])) {
+  for (const item of [...(pendingFin || []), ...(recurring || [])]) {
     const day = String(item.date || "").slice(0, 10);
-    if (day) futureMarkerDays.add(day);
-  }
-  for (const item of (Array.isArray(recurring) ? recurring : [])) {
-    const day = String(item.date || "").slice(0, 10);
-    if (day) futureMarkerDays.add(day);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(day)) futureMarkerDays.add(day);
   }
 
   const openDebt = Math.max(0, debtTaken - debtRepaid);
   const savedTotal = goalList.reduce((s, g) => s + (Number(g.saved) || 0), 0);
   const realDelta = realInc - realExp;
 
-  const badge = $("realBalanceBadge");
-  if (badge) {
+  if ($("realBalanceBadge")) {
     const sign = realDelta > 0 ? "+" : "";
-    badge.textContent = `Balans: ${sign}${new Intl.NumberFormat("uz-UZ", { maximumFractionDigits: 0 }).format(realDelta)} so‘m`;
+    $("realBalanceBadge").textContent = `Balans: ${sign}${new Intl.NumberFormat("uz-UZ", { maximumFractionDigits: 0 }).format(realDelta)} so‘m`;
   }
 
   const burnRatio = realInc > 0 ? Math.round((realExp / realInc) * 100) : (realExp > 0 ? 100 : 0);
-  const freeCash = Math.max(0, realDelta - savedTotal);
-  const safeDaily = Math.round(freeCash / daysLeftInMonth());
+  const safeDaily = Math.round(Math.max(0, realDelta - savedTotal) / daysLeftInMonth());
 
   if ($("safeDailyLimit")) $("safeDailyLimit").textContent = money(safeDaily);
   if ($("totalSavingsKpi")) $("totalSavingsKpi").textContent = money(savedTotal);
@@ -246,9 +217,7 @@ function renderPlannerVisuals(realFin, pendingFin = [], recurring = [], goals = 
       banner.textContent = `Qarz xavfi: real chiqim kirimdan oshib ketdi${openDebt > 0 ? ` · Qarz qoldig‘i: ${money(openDebt)}` : ""}.`;
     } else if (openDebt > 0 || burnRatio >= 85) {
       banner.classList.add("warn");
-      banner.textContent = openDebt > 0
-        ? `Diqqat: joriy qarz qoldig‘i ${money(openDebt)}. Avval qarzni yopishni rejalashtiring.`
-        : `Diqqat: xarajat daromadning ${burnRatio}% qismiga yetdi. Limitni tekshiring.`;
+      banner.textContent = openDebt > 0 ? `Diqqat: joriy qarz qoldig‘i ${money(openDebt)}. Avval qarzni yopishni rejalashtiring.` : `Diqqat: xarajat daromadning ${burnRatio}% qismiga yetdi. Limitni tekshiring.`;
     } else {
       banner.classList.add("safe");
       banner.textContent = `Nazoratda: erkin kunlik limit ${money(safeDaily)}, jamg‘arma zaxirasi ${money(savedTotal)}.`;
@@ -271,81 +240,50 @@ function renderSingleDonut(income, expense, delta) {
   const svg = $("statusDonutSvg");
   const legend = $("donutLegend");
   if (!svg) return;
-
   const r = 64, cx = 90, cy = 90, circ = 2 * Math.PI * r;
   const deltaSlice = Math.abs(delta);
   const total = income + expense + deltaSlice || 1;
-
   const parts = [
     { label: "Kirim", value: income, color: "#16835d" },
     { label: "Chiqim", value: expense, color: "#c24d4d" },
     { label: delta >= 0 ? "Qoldiq (+)" : "Qarz (−)", value: deltaSlice, color: delta >= 0 ? "#eab308" : "#e11d48" },
   ];
-
   svg.replaceChildren();
   svg.appendChild(svgEl("circle", { cx, cy, r, fill: "none", stroke: "#30404d", "stroke-width": 22 }));
-
   let offset = 0;
   for (const p of parts) {
     const len = (p.value / total) * circ;
-    svg.appendChild(svgEl("circle", {
-      cx, cy, r, fill: "none", stroke: p.color, "stroke-width": 22,
-      "stroke-dasharray": `${len} ${circ}`, "stroke-dashoffset": -offset,
-      transform: `rotate(-90 ${cx} ${cy})`,
-    }));
+    svg.appendChild(svgEl("circle", { cx, cy, r, fill: "none", stroke: p.color, "stroke-width": 22, "stroke-dasharray": `${len} ${circ}`, "stroke-dashoffset": -offset, transform: `rotate(-90 ${cx} ${cy})` }));
     offset += len;
   }
-
-  const centerText = delta >= 0 ? "Balans" : "Qarzda";
-  const centerColor = delta >= 0 ? "#63c69d" : "#f18b8b";
-
-  const t1 = svgEl("text", { x: cx, y: cy - 4, "text-anchor": "middle", "font-size": 14, "font-weight": 700, fill: centerColor });
-  t1.textContent = centerText;
+  const t1 = svgEl("text", { x: cx, y: cy - 4, "text-anchor": "middle", "font-size": 14, "font-weight": 700, fill: delta >= 0 ? "#63c69d" : "#f18b8b" });
+  t1.textContent = delta >= 0 ? "Balans" : "Qarzda";
   const t2 = svgEl("text", { x: cx, y: cy + 16, "text-anchor": "middle", "font-size": 11, fill: "#a5b2bd" });
   t2.textContent = new Intl.NumberFormat("uz-UZ", { maximumFractionDigits: 0 }).format(Math.abs(delta));
   svg.append(t1, t2);
-
   if (legend) {
-    legend.innerHTML = parts.map(p =>
-      `<span class="legend-item"><i style="background:${p.color}"></i>${p.label}: ${Math.round((p.value / total) * 100)}%</span>`
-    ).join("");
+    legend.innerHTML = parts.map(p => `<span class="legend-item"><i style="background:${p.color}"></i>${p.label}: ${Math.round((p.value / total) * 100)}%</span>`).join("");
   }
 }
 
 function renderVectorTrajectory(actualByDay, futureMarkerDays, feedback) {
   const svg = $("lifeTrajectorySvg");
   if (!svg) return;
-
   const w = 760, h = 206, midY = h / 2, padX = 40;
   const allDays = [...new Set([...actualByDay.keys(), ...futureMarkerDays])].sort();
-
   svg.replaceChildren();
 
   const isNeg = feedback?.tone === "negative";
-  const topBg = !isNeg ? "rgba(22,131,93,0.10)" : "rgba(22,131,93,0.03)";
-  const botBg = isNeg ? "rgba(225,29,72,0.12)" : "rgba(225,29,72,0.03)";
-  svg.appendChild(svgEl("rect", { x: padX, y: 12, width: w - padX * 2, height: midY - 12, rx: 10, fill: topBg }));
-  svg.appendChild(svgEl("rect", { x: padX, y: midY, width: w - padX * 2, height: h - midY - 12, rx: 10, fill: botBg }));
+  svg.appendChild(svgEl("rect", { x: padX, y: 12, width: w - padX * 2, height: midY - 12, rx: 10, fill: !isNeg ? "rgba(22,131,93,0.10)" : "rgba(22,131,93,0.03)" }));
+  svg.appendChild(svgEl("rect", { x: padX, y: midY, width: w - padX * 2, height: h - midY - 12, rx: 10, fill: isNeg ? "rgba(225,29,72,0.12)" : "rgba(225,29,72,0.03)" }));
 
   for (const frac of [0.25, 0.5, 0.75]) {
-    const yUp = midY - (midY - 12) * frac;
-    const yDn = midY + (h - midY - 12) * frac;
-    svg.appendChild(svgEl("line", { x1: padX, y1: yUp, x2: w - padX, y2: yUp, stroke: "rgba(165,178,189,0.15)", "stroke-width": 1, "stroke-dasharray": "3 4" }));
-    svg.appendChild(svgEl("line", { x1: padX, y1: yDn, x2: w - padX, y2: yDn, stroke: "rgba(165,178,189,0.15)", "stroke-width": 1, "stroke-dasharray": "3 4" }));
+    svg.appendChild(svgEl("line", { x1: padX, y1: midY - (midY - 12) * frac, x2: w - padX, y2: midY - (midY - 12) * frac, stroke: "rgba(165,178,189,0.15)", "stroke-width": 1, "stroke-dasharray": "3 4" }));
+    svg.appendChild(svgEl("line", { x1: padX, y1: midY + (h - midY - 12) * frac, x2: w - padX, y2: midY + (h - midY - 12) * frac, stroke: "rgba(165,178,189,0.15)", "stroke-width": 1, "stroke-dasharray": "3 4" }));
   }
 
-  // Faqat bitta matn: real holatga qarab yuqorida (hikmat) yoki pastda (ogohlantirish)
-  const quoteText = feedback?.quote || (isNeg ? DEBT_BANDS_5PCT[0].quote : GAIN_BANDS_5PCT[0].quote);
-  const quoteEl = svgEl("text", {
-    x: w - padX - 10,
-    y: isNeg ? h - 22 : 34,
-    "text-anchor": "end",
-    "font-size": 14,
-    "font-weight": 800,
-    fill: isNeg ? "#f18b8b" : "#63c69d",
-    opacity: 0.92,
-  });
-  quoteEl.textContent = quoteText;
+  const quoteEl = svgEl("text", { x: w - padX - 10, y: isNeg ? h - 22 : 34, "text-anchor": "end", "font-size": 14, "font-weight": 800, fill: isNeg ? "#f18b8b" : "#63c69d", opacity: 0.92 });
+  quoteEl.textContent = feedback?.quote || (isNeg ? DEBT_BANDS_5PCT[0].quote : GAIN_BANDS_5PCT[0].quote);
   svg.appendChild(quoteEl);
 
   svg.appendChild(svgEl("line", { x1: padX, y1: midY, x2: w - padX, y2: midY, stroke: "#eab308", "stroke-width": 3, "stroke-dasharray": "6 4" }));
@@ -366,31 +304,16 @@ function renderVectorTrajectory(actualByDay, futureMarkerDays, feedback) {
   const maxAbs = Math.max(1, ...pts.map(p => Math.abs(p.cum)));
   const scaleY = (h * 0.36) / maxAbs;
 
-  // Chiziqlar faqat real balansni (o'sish, pasayish yoki joyida turish) chizadi
-  for (let i = 1; i < pts.length; i++) {
-    const p0 = pts[i - 1], p1 = pts[i];
-    const y0 = midY - p0.cum * scaleY, y1 = midY - p1.cum * scaleY;
-    const lineColor = p1.cum >= 0 ? "#63c69d" : "#f18b8b";
-    svg.appendChild(svgEl("line", {
-      x1: p0.x, y1: y0, x2: p1.x, y2: y1,
-      stroke: lineColor, "stroke-width": 3.5, "stroke-linecap": "round",
-    }));
+  const actualPts = pts.filter(p => p.hasActual);
+  for (let i = 1; i < actualPts.length; i++) {
+    const p0 = actualPts[i - 1], p1 = actualPts[i];
+    svg.appendChild(svgEl("line", { x1: p0.x, y1: midY - p0.cum * scaleY, x2: p1.x, y2: midY - p1.cum * scaleY, stroke: p1.cum >= 0 ? "#63c69d" : "#f18b8b", "stroke-width": 3.5, "stroke-linecap": "round" }));
   }
 
   for (const p of pts) {
     const y = midY - p.cum * scaleY;
-    if (p.hasActual) {
-      svg.appendChild(svgEl("circle", {
-        cx: p.x, cy: y, r: 4.5,
-        fill: p.cum >= 0 ? "#63c69d" : "#f18b8b",
-      }));
-    }
-    if (p.isFuture) {
-      svg.appendChild(svgEl("circle", {
-        cx: p.x, cy: y, r: 5.5,
-        fill: "#eab308", stroke: "#182a3a", "stroke-width": 1.5,
-      }));
-    }
+    if (p.hasActual) svg.appendChild(svgEl("circle", { cx: p.x, cy: y, r: 4.5, fill: p.cum >= 0 ? "#63c69d" : "#f18b8b" }));
+    if (p.isFuture) svg.appendChild(svgEl("circle", { cx: p.x, cy: y, r: 5.5, fill: "#eab308", stroke: "#182a3a", "stroke-width": 1.5 }));
   }
 }
 
@@ -402,172 +325,133 @@ function renderNoteReport(fin) {
     const topic = classifyNoteTopic(x.note, x.type);
     const prev = map.get(topic) || { count: 0, inSum: 0, outSum: 0 };
     prev.count += 1;
-    if (isPositiveCash(x.type)) prev.inSum += Number(x.amount) || 0;
-    else prev.outSum += Number(x.amount) || 0;
+    if (isPositiveCash(x.type)) prev.inSum += Number(x.amount) || 0; else prev.outSum += Number(x.amount) || 0;
     map.set(topic, prev);
   }
   const rows = [...map.entries()].sort((a, b) => (b[1].outSum + b[1].inSum) - (a[1].outSum + a[1].inSum));
   el.className = "entry-list" + (rows.length ? "" : " empty");
-  el.innerHTML = rows.length
-    ? rows.map(([topic, d]) => {
-        const net = d.inSum - d.outSum;
-        return `<div class="entry-row"><div><div class="entry-title">${safe(topic)}</div><div class="entry-meta">${d.count} ta yozuv · Kirim: ${money(d.inSum)} · Chiqim: ${money(d.outSum)}</div></div><div class="entry-amount ${net >= 0 ? "positive" : "negative"}">${net >= 0 ? "+" : "−"}${money(Math.abs(net))}</div></div>`;
-      }).join("")
-    : "Tahlil uchun real moliyaviy yozuv yo‘q.";
+  el.innerHTML = rows.length ? rows.map(([topic, d]) => {
+    const net = d.inSum - d.outSum;
+    return `<div class="entry-row"><div><div class="entry-title">${safe(topic)}</div><div class="entry-meta">${d.count} ta yozuv · Kirim: ${money(d.inSum)} · Chiqim: ${money(d.outSum)}</div></div><div class="entry-amount ${net >= 0 ? "positive" : "negative"}">${net >= 0 ? "+" : "−"}${money(Math.abs(net))}</div></div>`;
+  }).join("") : "Tahlil uchun real moliyaviy yozuv yo‘q.";
 }
 
 function renderPendingFinance(pendingFin) {
   const el = $("pendingFinanceList");
   const tag = $("pendingCountTag");
-  const list = [...(Array.isArray(pendingFin) ? pendingFin : [])].sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const list = [...(pendingFin || [])].sort((a, b) => String(a.date).localeCompare(String(b.date)));
   if (tag) tag.textContent = `${list.length} ta`;
   if (!el) return;
   el.className = "entry-list" + (list.length ? "" : " empty");
-  el.innerHTML = list.length
-    ? list.map(x => {
-        const pos = isPositiveCash(x.type);
-        return `<div class="entry-row"><div><div class="entry-title">${safe(x.note || TYPE_TITLE[x.type] || "Yozuv")}</div><div class="entry-meta">${dateLabel(x.date)} · ${TYPE_TITLE[x.type] || "Yozuv"} · Sana kelganda real bo‘ladi</div></div><div class="entry-amount ${pos ? "positive" : "negative"}">${pos ? "+" : "−"}${money(x.amount)}</div><button class="text-button danger" data-delete-finance="${x.id}">O‘chirish</button></div>`;
-      }).join("")
-    : "Kelajak sana uchun kutilayotgan yozuv yo‘q.";
+  el.innerHTML = list.length ? list.map(x => {
+    const pos = isPositiveCash(x.type);
+    return `<div class="entry-row"><div><div class="entry-title">${safe(x.note || TYPE_TITLE[x.type] || "Yozuv")}</div><div class="entry-meta">${dateLabel(x.date)} · ${TYPE_TITLE[x.type] || "Yozuv"} · Sana kelganda real bo‘ladi</div></div><div class="entry-amount ${pos ? "positive" : "negative"}">${pos ? "+" : "−"}${money(x.amount)}</div><button class="text-button danger" data-delete-finance="${x.id}">O‘chirish</button></div>`;
+  }).join("") : "Kelajak sana uchun kutilayotgan yozuv yo‘q.";
 }
 
 function renderImpulseList(impulses) {
   const el = $("impulseList");
   if (!el) return;
-  const list = Array.isArray(impulses) ? impulses : [];
+  const list = impulses || [];
   el.className = "entry-list" + (list.length ? "" : " empty");
-  el.innerHTML = list.length
-    ? list.map(x => `<div class="entry-row"><div><div class="entry-title">${safe(x.title)}</div><div class="entry-meta">Qo‘shilgan: ${dateLabel(x.date)}</div></div><div class="entry-amount">${money(x.amount)}</div><div class="row-actions"><button class="text-button" data-approve-impulse="${x.id}">Xarajatga o‘tkaz</button><button class="text-button danger" data-delete-impulse="${x.id}">Voz kech</button></div></div>`).join("")
-    : "Kutilayotgan ortiqcha xaridlar yo‘q.";
+  el.innerHTML = list.length ? list.map(x => `<div class="entry-row"><div><div class="entry-title">${safe(x.title)}</div><div class="entry-meta">Qo‘shilgan: ${dateLabel(x.date)}</div></div><div class="entry-amount">${money(x.amount)}</div><div class="row-actions"><button class="text-button" data-approve-impulse="${x.id}">Xarajatga o‘tkaz</button><button class="text-button danger" data-delete-impulse="${x.id}">Voz kech</button></div></div>`).join("") : "Kutilayotgan ortiqcha xaridlar yo‘q.";
 }
 
 function renderGoalsList(goals) {
   const el = $("goalsList");
   if (!el) return;
-  const list = Array.isArray(goals) ? goals : [];
+  const list = goals || [];
   el.className = "custom-grid" + (list.length ? "" : " empty");
-  el.innerHTML = list.length
-    ? list.map(g => {
-        const target = Math.max(1, Number(g.target) || 1);
-        const saved = Math.max(0, Number(g.saved) || 0);
-        const pct = Math.min(100, Math.round((saved / target) * 100));
-        return `<article class="custom-card"><h3>${safe(g.name)}</h3><p>${money(saved)} / ${money(target)} (${pct}%)</p><div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div><form data-goal-add="${g.id}"><input name="addAmount" type="number" min="1" step="1" placeholder="Qo‘shish (so‘m)" required><button class="button button-secondary">+ Jamg‘ar</button></form><div style="margin-top:8px;text-align:right"><button class="text-button danger" data-delete-goal="${g.id}">O‘chirish</button></div></article>`;
-      }).join("")
-    : "Hali jamg‘arma maqsadi qo‘shilmagan.";
+  el.innerHTML = list.length ? list.map(g => {
+    const target = Math.max(1, Number(g.target) || 1);
+    const saved = Math.max(0, Number(g.saved) || 0);
+    const pct = Math.min(100, Math.round((saved / target) * 100));
+    return `<article class="custom-card"><h3>${safe(g.name)}</h3><p>${money(saved)} / ${money(target)} (${pct}%)</p><div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div><form data-goal-add="${g.id}"><input name="addAmount" type="number" min="1" step="1" placeholder="Qo‘shish (so‘m)" required><button class="button button-secondary">+ Jamg‘ar</button></form><div style="margin-top:8px;text-align:right"><button class="text-button danger" data-delete-goal="${g.id}">O‘chirish</button></div></article>`;
+  }).join("") : "Hali jamg‘arma maqsadi qo‘shilmagan.";
 }
 
 async function render() {
-  let [fin, daily, sections, custom, recurring, goals, impulses] = await Promise.all([
-    all("finance"), all("daily"), all("sections"), all("customEntries"), all("recurring"), all("goals"), all("impulses"),
-  ]);
+  if (!db || isRendering) return;
+  isRendering = true;
+  try {
+    let [fin, daily, sections, custom, recurring, goals, impulses] = await Promise.all([
+      all("finance"), all("daily"), all("sections"), all("customEntries"), all("recurring"), all("goals"), all("impulses"),
+    ]);
+    if (await promoteDueScheduledEntries(fin)) fin = await all("finance");
 
-  const promoted = await promoteDueScheduledEntries(fin);
-  if (promoted) fin = await all("finance");
+    const t = today();
+    const pendingFin = fin.filter(x => isPendingEntry(x, t));
+    const realFin = fin.filter(x => !isPendingEntry(x, t));
 
-  const t = today();
-  const pendingFin = fin.filter(x => isPendingEntry(x, t));
-  const realFin = fin.filter(x => !isPendingEntry(x, t));
+    const inc = realFin.filter(x => isPositiveCash(x.type)).reduce((s, x) => s + (Number(x.amount) || 0), 0);
+    const exp = realFin.filter(x => !isPositiveCash(x.type)).reduce((s, x) => s + (Number(x.amount) || 0), 0);
+    if ($("reportIncome")) $("reportIncome").textContent = money(inc);
+    if ($("reportExpense")) $("reportExpense").textContent = money(exp);
+    if ($("reportTransactions")) $("reportTransactions").textContent = realFin.length;
+    if ($("reportDaily")) $("reportDaily").textContent = daily.length;
 
-  const inc = realFin.filter(x => isPositiveCash(x.type)).reduce((s, x) => s + (Number(x.amount) || 0), 0);
-  const exp = realFin.filter(x => !isPositiveCash(x.type)).reduce((s, x) => s + (Number(x.amount) || 0), 0);
-  if ($("reportIncome")) $("reportIncome").textContent = money(inc);
-  if ($("reportExpense")) $("reportExpense").textContent = money(exp);
-  if ($("reportTransactions")) $("reportTransactions").textContent = realFin.length;
-  if ($("reportDaily")) $("reportDaily").textContent = daily.length;
+    renderPendingFinance(pendingFin);
+    renderNoteReport(realFin);
+    renderImpulseList(impulses);
+    renderGoalsList(goals);
 
-  renderPendingFinance(pendingFin);
-  renderNoteReport(realFin);
-  renderImpulseList(impulses);
-  renderGoalsList(goals);
+    const recent = [...realFin].sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.id - a.id).slice(0, 6);
+    $("recentFinance").className = "entry-list" + (recent.length ? "" : " empty");
+    $("recentFinance").innerHTML = recent.length ? recent.map(x => entryHTML(x, true)).join("") : "Hozircha yozuv yo‘q.";
 
-  const recent = [...realFin].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id).slice(0, 6);
-  $("recentFinance").className = "entry-list" + (recent.length ? "" : " empty");
-  $("recentFinance").innerHTML = recent.length ? recent.map(x => entryHTML(x, true)).join("") : "Hozircha yozuv yo‘q.";
+    const full = [...realFin].sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.id - a.id);
+    $("financeList").className = "content-card entry-list" + (full.length ? "" : " empty");
+    $("financeList").innerHTML = full.length ? full.map(x => entryHTML(x, false)).join("") : "Real moliyaviy yozuvlar hali yo‘q.";
 
-  const full = [...realFin].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
-  $("financeList").className = "content-card entry-list" + (full.length ? "" : " empty");
-  $("financeList").innerHTML = full.length ? full.map(x => entryHTML(x, false)).join("") : "Real moliyaviy yozuvlar hali yo‘q.";
+    const td = daily.find(x => x.date === t);
+    $("todaySummary").className = td ? "daily-preview" : "daily-preview empty";
+    $("todaySummary").innerHTML = td ? dailyPreview(td) : "Bugun uchun kundalik ma’lumot kiritilmagan.";
 
-  const td = daily.find(x => x.date === t);
-  $("todaySummary").className = td ? "daily-preview" : "daily-preview empty";
-  $("todaySummary").innerHTML = td ? dailyPreview(td) : "Bugun uchun kundalik ma’lumot kiritilmagan.";
+    const sortedDaily = [...daily].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    $("dailyList").className = "entry-list" + (sortedDaily.length ? "" : " empty");
+    $("dailyList").innerHTML = sortedDaily.length ? sortedDaily.map(x => `<div class="entry-row"><div><div class="entry-title">${dateLabel(x.date)}</div><div class="entry-meta">${safe(x.note || "Izoh yo‘q")}</div></div><div class="entry-amount">${x.weight ? safe(x.weight) + " kg" : "—"}</div><button class="text-button danger" data-delete-daily="${safe(x.date)}">O‘chirish</button></div>`).join("") : "Hozircha kundalik yo‘q.";
 
-  const sortedDaily = [...daily].sort((a, b) => b.date.localeCompare(a.date));
-  $("dailyList").className = "entry-list" + (sortedDaily.length ? "" : " empty");
-  $("dailyList").innerHTML = sortedDaily.length
-    ? sortedDaily.map(x => `<div class="entry-row"><div><div class="entry-title">${dateLabel(x.date)}</div><div class="entry-meta">${safe(x.note || "Izoh yo‘q")}</div></div><div class="entry-amount">${x.weight ? safe(x.weight) + " kg" : "—"}</div><button class="text-button danger" data-delete-daily="${safe(x.date)}">O‘chirish</button></div>`).join("")
-    : "Hozircha kundalik yo‘q.";
+    $("customSections").className = "custom-grid" + (sections.length ? "" : " empty");
+    $("customSections").innerHTML = sections.length ? sections.map(s => {
+      const values = custom.filter(e => e.sectionId === s.id).sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 4);
+      return `<article class="custom-card"><h3>${safe(s.name)}</h3><p>${typeLabel(s.type)} · ${values.length} ta so‘nggi qayd</p><form data-custom-form="${s.id}"><input name="value" aria-label="${safe(s.name)} qiymati" placeholder="${s.type === "text" ? "Matn kiriting" : "Qiymat kiriting"}" ${s.type === "number" || s.type === "money" || s.type === "duration" ? 'type="number" step="any"' : ""} required><button class="button button-secondary">Saqlash</button></form>${values.map(v => `<div class="entry-meta" style="margin-top:7px">${dateLabel(v.date)} · ${safe(v.value)}</div>`).join("")}</article>`;
+    }).join("") : "Hali shaxsiy bo‘lim yaratilmagan.";
 
-  $("customSections").className = "custom-grid" + (sections.length ? "" : " empty");
-  $("customSections").innerHTML = sections.length
-    ? sections.map(s => {
-        const values = custom.filter(e => e.sectionId === s.id).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4);
-        return `<article class="custom-card"><h3>${safe(s.name)}</h3><p>${typeLabel(s.type)} · ${values.length} ta so‘nggi qayd</p><form data-custom-form="${s.id}"><input name="value" aria-label="${safe(s.name)} qiymati" placeholder="${s.type === "text" ? "Matn kiriting" : "Qiymat kiriting"}" ${s.type === "number" || s.type === "money" || s.type === "duration" ? 'type="number" step="any"' : ""} required><button class="button button-secondary">Saqlash</button></form>${values.map(v => `<div class="entry-meta" style="margin-top:7px">${dateLabel(v.date)} · ${safe(v.value)}</div>`).join("")}</article>`;
-      }).join("")
-    : "Hali shaxsiy bo‘lim yaratilmagan.";
-
-  renderPlannerVisuals(realFin, pendingFin, recurring, goals);
+    renderPlannerVisuals(realFin, pendingFin, recurring, goals);
+  } finally {
+    isRendering = false;
+  }
 }
 
-function typeLabel(t) {
-  return ({ number: "Miqdor", money: "Pul (so‘m)", duration: "Vaqt (daqiqa)", text: "Matn", boolean: "Ha / Yo‘q" })[t] || t;
-}
-
+function typeLabel(t) { return ({ number: "Miqdor", money: "Pul (so‘m)", duration: "Vaqt (daqiqa)", text: "Matn", boolean: "Ha / Yo‘q" })[t] || t; }
 function entryHTML(x, compact) {
   const pos = isPositiveCash(x.type);
   const title = x.note ? x.note : (TYPE_TITLE[x.type] || "Yozuv");
   const tag = TYPE_TITLE[x.type] || "Yozuv";
   return `<div class="entry-row"><div><div class="entry-title">${safe(title)}</div><div class="entry-meta">${dateLabel(x.date)} · ${safe(tag)}</div></div><div class="entry-amount ${pos ? "positive" : "negative"}">${pos ? "+" : "−"}${money(x.amount)}</div>${compact ? "" : `<button class="text-button danger" data-delete-finance="${x.id}">O‘chirish</button>`}</div>`;
 }
-
 function dailyPreview(x) {
-  return [["Vazn", x.weight ? x.weight + " kg" : "—"], ["Uyqu", x.sleep ? x.sleep + " soat" : "—"], ["Ish", x.workHours ? x.workHours + " soat" : "—"], ["Kaloriya", x.calories ? x.calories + " kkal" : "—"]]
-    .map(([a, b]) => `<div class="mini-stat"><span>${a}</span><b>${safe(b)}</b></div>`).join("");
+  return [["Vazn", x.weight ? x.weight + " kg" : "—"], ["Uyqu", x.sleep ? x.sleep + " soat" : "—"], ["Ish", x.workHours ? x.workHours + " soat" : "—"], ["Kaloriya", x.calories ? x.calories + " kkal" : "—"]].map(([a, b]) => `<div class="mini-stat"><span>${a}</span><b>${safe(b)}</b></div>`).join("");
 }
-
 function setDates() {
-  $("quickDate").value = today();
-  $("dailyDate").value = today();
-  $("todayDate").textContent = dateLabel(today());
+  if ($("quickDate")) $("quickDate").value = today();
+  if ($("dailyDate")) $("dailyDate").value = today();
 }
-
 function switchTab(name) {
   document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
   document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id === name));
-  if (name === "overview" || name === "reports") {
-    render().catch(() => {});
-  }
+  if (name === "overview" || name === "reports") render().catch(() => {});
 }
-
 async function exportJSON() {
-  const data = {
-    app: "Hayot Hisobi",
-    version: APP_VERSION,
-    exportedAt: new Date().toISOString(),
-    finance: await all("finance"),
-    daily: await all("daily"),
-    sections: await all("sections"),
-    customEntries: await all("customEntries"),
-    recurring: await all("recurring"),
-    goals: await all("goals"),
-    impulses: await all("impulses"),
-  };
+  const data = { app: "Hayot Hisobi", version: APP_VERSION, exportedAt: new Date().toISOString(), finance: await all("finance"), daily: await all("daily"), sections: await all("sections"), customEntries: await all("customEntries"), recurring: await all("recurring"), goals: await all("goals"), impulses: await all("impulses") };
   download("hayot-hisobi-zaxira-" + today() + ".json", JSON.stringify(data, null, 2), "application/json");
 }
-
 async function importJSON(file) {
   const data = JSON.parse(await file.text());
-  if (data.app !== "Hayot Hisobi" || !Array.isArray(data.finance) || !Array.isArray(data.daily) || !Array.isArray(data.sections) || !Array.isArray(data.customEntries)) {
-    throw new Error("Zaxira fayli formati noto‘g‘ri");
-  }
+  if (data.app !== "Hayot Hisobi" || !Array.isArray(data.finance) || !Array.isArray(data.daily) || !Array.isArray(data.sections) || !Array.isArray(data.customEntries)) throw new Error("Zaxira fayli formati noto‘g‘ri");
   const stores = ["finance", "daily", "sections", "customEntries", "recurring", "goals", "impulses"];
   for (const store of stores) {
-    await new Promise((resolve, reject) => {
-      const tx = db.transaction(store, "readwrite");
-      tx.objectStore(store).clear();
-      tx.oncomplete = resolve;
-      tx.onerror = () => reject(tx.error);
-    });
+    await new Promise((resolve, reject) => { const tx = db.transaction(store, "readwrite"); tx.objectStore(store).clear(); tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); });
   }
   for (const x of data.finance) await put("finance", x);
   for (const x of data.daily) await put("daily", x);
@@ -591,55 +475,33 @@ async function init() {
     const note = $("quickNote").value.trim();
     const date = $("quickDate").value;
     if (!Number.isFinite(amount) || amount <= 0 || !note || !date) return;
-
     const type = $("quickType").value;
     const isFuture = date > today();
-    await add("finance", {
-      type,
-      status: isFuture ? "pending" : "real",
-      category: classifyNoteTopic(note, type),
-      amount,
-      date,
-      note,
-      createdAt: new Date().toISOString(),
-    });
-    e.target.reset();
-    $("quickDate").value = today();
-    await render();
-    toast(isFuture
-      ? `${TYPE_TITLE[type] || "Yozuv"} ${dateLabel(date)} sanasiga kutilayotgan qilib qo‘shildi`
-      : `${TYPE_TITLE[type] || "Yozuv"} real hisobga qo‘shildi`);
+    await add("finance", { type, status: isFuture ? "pending" : "real", category: classifyNoteTopic(note, type), amount, date, note, createdAt: new Date().toISOString() });
+    e.target.reset(); $("quickDate").value = today(); await render();
+    toast(isFuture ? `${TYPE_TITLE[type] || "Yozuv"} ${dateLabel(date)} sanasiga kutilayotgan qilib qo‘shildi` : `${TYPE_TITLE[type] || "Yozuv"} real hisobga qo‘shildi`);
   });
 
   $("impulseForm").addEventListener("submit", async e => {
     e.preventDefault();
-    const amount = Number($("impulseAmount").value);
-    const title = $("impulseTitle").value.trim();
+    const amount = Number($("impulseAmount").value); const title = $("impulseTitle").value.trim();
     if (!title || !Number.isFinite(amount) || amount <= 0) return;
     await add("impulses", { title, amount, date: today(), createdAt: new Date().toISOString() });
-    e.target.reset(); await render();
-    toast("Kutish ro‘yxatiga qo‘shildi");
+    e.target.reset(); await render(); toast("Kutish ro‘yxatiga qo‘shildi");
   });
 
   $("goalForm").addEventListener("submit", async e => {
     e.preventDefault();
-    const name = $("goalName").value.trim();
-    const target = Number($("goalTarget").value);
-    const baseSaved = Math.max(0, Number($("goalSaved").value) || 0);
-    const topup = Math.max(0, Number($("goalTopup").value) || 0);
+    const name = $("goalName").value.trim(); const target = Number($("goalTarget").value);
+    const baseSaved = Math.max(0, Number($("goalSaved").value) || 0); const topup = Math.max(0, Number($("goalTopup").value) || 0);
     if (!name || !Number.isFinite(target) || target <= 0) return;
     await add("goals", { name, target, saved: baseSaved + topup, createdAt: new Date().toISOString() });
-    e.target.reset(); $("goalSaved").value = "0"; await render();
-    toast("Jamg‘arma maqsadi saqlandi");
+    e.target.reset(); $("goalSaved").value = "0"; await render(); toast("Jamg‘arma maqsadi saqlandi");
   });
 
   $("dailyForm").addEventListener("submit", async e => {
     e.preventDefault();
-    await put("daily", {
-      date: $("dailyDate").value, weight: $("weight").value, sleep: $("sleep").value,
-      workHours: $("workHours").value, calories: $("calories").value, note: $("dailyNote").value.trim(),
-      updatedAt: new Date().toISOString(),
-    });
+    await put("daily", { date: $("dailyDate").value, weight: $("weight").value, sleep: $("sleep").value, workHours: $("workHours").value, calories: $("calories").value, note: $("dailyNote").value.trim(), updatedAt: new Date().toISOString() });
     await render(); toast("Kundalik saqlandi");
   });
 
@@ -655,61 +517,35 @@ async function init() {
       e.preventDefault();
       const incAmt = Number(new FormData(e.target).get("addAmount"));
       if (!Number.isFinite(incAmt) || incAmt <= 0) return;
-      const goals = await all("goals");
-      const g = goals.find(x => x.id === Number(goalId));
-      if (g) {
-        g.saved = (Number(g.saved) || 0) + incAmt;
-        await put("goals", g);
-        e.target.reset(); await render(); toast("Jamg‘arma oshirildi");
-      }
+      const g = (await all("goals")).find(x => x.id === Number(goalId));
+      if (g) { g.saved = (Number(g.saved) || 0) + incAmt; await put("goals", g); e.target.reset(); await render(); toast("Jamg‘arma oshirildi"); }
       return;
     }
-
     const id = e.target.dataset.customForm;
     if (!id) return;
     e.preventDefault();
     const sectionId = Number(id);
     const section = (await all("sections")).find(s => s.id === sectionId);
     const value = new FormData(e.target).get("value");
-    if (section.type === "boolean" && !["ha", "yo‘q", "yoq", "yöq", "1", "0"].includes(String(value).toLowerCase())) {
-      toast("Ha yoki Yo‘q deb kiriting"); return;
-    }
+    if (section?.type === "boolean" && !["ha", "yo‘q", "yoq", "yöq", "1", "0"].includes(String(value).toLowerCase())) { toast("Ha yoki Yo‘q deb kiriting"); return; }
     await add("customEntries", { sectionId, date: today(), value: String(value), createdAt: new Date().toISOString() });
     e.target.reset(); await render(); toast("Shaxsiy qayd saqlandi");
   });
 
   document.addEventListener("click", async e => {
-    const tab = e.target.closest("[data-tab]");
-    if (tab) switchTab(tab.dataset.tab);
-    const go = e.target.closest("[data-go]");
-    if (go) switchTab(go.dataset.go);
-
-    const delFin = e.target.closest("[data-delete-finance]");
-    if (delFin) { await del("finance", Number(delFin.dataset.deleteFinance)); await render(); toast("Yozuv o‘chirildi"); }
-    const delDaily = e.target.closest("[data-delete-daily]");
-    if (delDaily) { await del("daily", delDaily.dataset.deleteDaily); await render(); toast("Kundalik o‘chirildi"); }
-    const delGoal = e.target.closest("[data-delete-goal]");
-    if (delGoal) { await del("goals", Number(delGoal.dataset.deleteGoal)); await render(); toast("Maqsad o‘chirildi"); }
-    const delImp = e.target.closest("[data-delete-impulse]");
-    if (delImp) { await del("impulses", Number(delImp.dataset.deleteImpulse)); await render(); toast("Ortiqcha xariddan voz kechildi"); }
-
+    const tab = e.target.closest("[data-tab]"); if (tab) switchTab(tab.dataset.tab);
+    const go = e.target.closest("[data-go]"); if (go) switchTab(go.dataset.go);
+    const delFin = e.target.closest("[data-delete-finance]"); if (delFin) { await del("finance", Number(delFin.dataset.deleteFinance)); await render(); toast("Yozuv o‘chirildi"); }
+    const delDaily = e.target.closest("[data-delete-daily]"); if (delDaily) { await del("daily", delDaily.dataset.deleteDaily); await render(); toast("Kundalik o‘chirildi"); }
+    const delGoal = e.target.closest("[data-delete-goal]"); if (delGoal) { await del("goals", Number(delGoal.dataset.deleteGoal)); await render(); toast("Maqsad o‘chirildi"); }
+    const delImp = e.target.closest("[data-delete-impulse]"); if (delImp) { await del("impulses", Number(delImp.dataset.deleteImpulse)); await render(); toast("Ortiqcha xariddan voz kechildi"); }
     const appImp = e.target.closest("[data-approve-impulse]");
     if (appImp) {
       const id = Number(appImp.dataset.approveImpulse);
-      const list = await all("impulses");
-      const item = list.find(x => x.id === id);
+      const item = (await all("impulses")).find(x => x.id === id);
       if (item) {
-        await add("finance", {
-          type: "expense",
-          status: "real",
-          category: classifyNoteTopic(item.title, "expense"),
-          amount: item.amount,
-          date: today(),
-          note: "Kutishdan: " + item.title,
-          createdAt: new Date().toISOString(),
-        });
-        await del("impulses", id);
-        await render(); toast("Xarajatga o‘tkazildi");
+        await add("finance", { type: "expense", status: "real", category: classifyNoteTopic(item.title, "expense"), amount: item.amount, date: today(), note: "Kutishdan: " + item.title, createdAt: new Date().toISOString() });
+        await del("impulses", id); await render(); toast("Xarajatga o‘tkazildi");
       }
     }
   });
@@ -725,8 +561,7 @@ async function init() {
     download("hayot-hisobi-kundalik.csv", csv(rows.map(x => [x.date, x.weight, x.sleep, x.workHours, x.calories, x.note]), ["Sana", "Vazn (kg)", "Uyqu (soat)", "Ish (soat)", "Kaloriya (kkal)", "Izoh"]), "text/csv;charset=utf-8");
   });
   $("jsonImport").addEventListener("change", async e => {
-    const f = e.target.files[0];
-    if (!f) return;
+    const f = e.target.files[0]; if (!f) return;
     if (!confirm("Tiklash mavjud ma’lumotlarni zaxiradagi ma’lumotlar bilan almashtiradi. Davom etasizmi?")) return;
     try { await importJSON(f); } catch (err) { toast(err.message || "Faylni o‘qishda xatolik"); }
     e.target.value = "";
@@ -735,18 +570,15 @@ async function init() {
   updateConnection();
   window.addEventListener("online", updateConnection);
   window.addEventListener("offline", updateConnection);
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && db) render().catch(() => {});
-  });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && db) render().catch(() => {}); });
 
   if ("serviceWorker" in navigator) {
-    try { await navigator.serviceWorker.register("./sw.js?v=2.3.3"); } catch (e) { console.warn("SW xato", e); }
+    try { await navigator.serviceWorker.register("./sw.js?v=3.0.0"); } catch (e) { console.warn("SW xato", e); }
   }
 }
 
 function updateConnection() {
-  const el = $("connection");
-  if (!el) return;
+  const el = $("connection"); if (!el) return;
   el.classList.toggle("online", navigator.onLine);
   el.innerHTML = `<i></i>${navigator.onLine ? "Internet mavjud" : "Offline rejim"}`;
 }
