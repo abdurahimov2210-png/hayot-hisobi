@@ -1,9 +1,9 @@
-const CACHE = "hayot-hisobi-v2.3";
+const CACHE = "hayot-hisobi-v2.3.3";
 const ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=2.3",
-  "./app.js?v=2.3",
+  "./styles.css?v=2.3.3",
+  "./app.js?v=2.3.3",
   "./manifest.webmanifest",
   "./icons/icon.svg"
 ];
