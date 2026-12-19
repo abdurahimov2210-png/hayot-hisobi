@@ -4,17 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#182a3a">
-  <meta name="description" content="Hayot Hisobi — shaxsiy hayot va hisob-kitob tizimi">
+  <meta name="description" content="Hayot Hisobi — shaxsiy hayot, moliya va intizom tizimi">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=2.0">
-  <title>Hayot Hisobi 2.0</title>
+  <link rel="stylesheet" href="styles.css?v=2.3">
+  <title>Hayot Hisobi 2.3</title>
 </head>
 <body>
   <header class="topbar">
     <a class="brand" href="#" aria-label="Hayot Hisobi bosh sahifa">
       <span class="brand-mark">H</span>
-      <span><b>HAYOT HISOBI</b><small>Shaxsiy boshqaruv tizimi · 2.0</small></span>
+      <span><b>HAYOT HISOBI</b><small>Shaxsiy boshqaruv tizimi · 2.3</small></span>
     </a>
     <div class="top-actions">
       <span id="connection" class="status"><i></i> Tekshirilmoqda</span>
@@ -34,15 +34,34 @@
         <span id="plannerDeltaBadge" class="subtle-tag">Prognoz: 0 so‘m</span>
       </div>
 
+      <div id="debtGuardBanner" class="guard-banner safe">
+        Holat barqaror: daromad va rejalar muvozanatda.
+      </div>
+
+      <div class="kpi-strip">
+        <div class="kpi-box"><span>Kunlik erkin limit</span><strong id="safeDailyLimit">0 so‘m</strong></div>
+        <div class="kpi-box"><span>Jamg‘arma zaxirasi</span><strong id="totalSavingsKpi">0 so‘m</strong></div>
+        <div class="kpi-box"><span>Joriy qarz qoldig‘i</span><strong id="openDebtKpi">0 so‘m</strong></div>
+        <div class="kpi-box"><span>Xarajat / Daromad</span><strong id="burnRatioKpi">0%</strong></div>
+      </div>
+
       <div class="visual-split">
-        <div class="single-donut-wrap">
-          <svg id="statusDonutSvg" viewBox="0 0 180 180" width="144" height="144" aria-label="Moliyaviy holat doirasi"></svg>
-          <div id="donutLegend" class="donut-legend"></div>
+        <div class="visual-left-stack">
+          <div class="single-donut-wrap">
+            <svg id="statusDonutSvg" viewBox="0 0 180 180" width="144" height="144" aria-label="Moliyaviy holat doirasi"></svg>
+            <div id="donutLegend" class="donut-legend"></div>
+          </div>
+
+          <div id="liveBalanceStatus" class="balance-callout neutral">
+            <span class="balance-kicker">Hozirgi holat</span>
+            <strong id="liveBalanceText">Balansingda 0 so‘m bor.</strong>
+            <small id="liveTierSub">0% muvozanat nuqtasi</small>
+          </div>
         </div>
 
         <div class="trajectory-wrap">
-          <svg id="lifeTrajectorySvg" viewBox="0 0 760 180" width="100%" preserveAspectRatio="xMidYMid meet" aria-label="Kunma-kun balans diagrammasi"></svg>
-          <div class="axis-caption">Vaqt / Kunlar o‘qi (0 — muvozanat)</div>
+          <svg id="lifeTrajectorySvg" viewBox="0 0 760 206" width="100%" preserveAspectRatio="xMidYMid meet" aria-label="Kunma-kun balans diagrammasi"></svg>
+          <div class="axis-caption">Vaqt / Kunlar o‘qi (0 — muvozanat · har 5% da fon ogohlantirish)</div>
           <div class="legend-row">
             <span><i class="legend-line"></i>Haqiqiy balans</span>
             <span><i class="legend-line proj"></i>Sana bo‘yicha prognoz</span>
@@ -55,19 +74,38 @@
     <nav class="tabs compact-tabs" aria-label="Asosiy bo‘limlar">
       <button class="tab active" data-tab="overview">Umumiy</button>
       <button class="tab" data-tab="finance">Moliya</button>
+      <button class="tab" data-tab="savings">Jamg‘arma</button>
       <button class="tab" data-tab="daily">Kundalik</button>
       <button class="tab" data-tab="custom">Shaxsiy</button>
       <button class="tab" data-tab="reports">Hisobot</button>
     </nav>
 
     <section id="overview" class="panel active">
-      <div class="section-heading"><div><p class="eyebrow">BOSHLASH</p><h2>Tezkor qayd</h2></div><span class="subtle-tag">Qo‘lda kiritish</span></div>
-      <form id="quickForm" class="form-card">
-        <div class="field"><label for="quickType">Qayd turi</label><select id="quickType"><option value="expense">Xarajat</option><option value="income">Daromad</option></select></div>
+      <div class="section-heading"><div><p class="eyebrow">BOSHLASH</p><h2>Tezkor qayd</h2></div><span class="subtle-tag">Barcha moliyaviy turlar</span></div>
+      <form id="quickForm" class="form-card quick-form-v23">
+        <div class="field">
+          <label for="quickType">Qayd turi</label>
+          <select id="quickType">
+            <option value="expense">Xarajat</option>
+            <option value="income">Daromad</option>
+            <option value="recurring_expense">Doimiy xarajat</option>
+            <option value="planned_expense">Kutilayotgan xarajat</option>
+            <option value="planned_income">Kutilayotgan daromad</option>
+            <option value="debt_taken">Olingan qarz</option>
+            <option value="debt_repaid">Qaytarilgan qarz</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="quickRepeat">Takrorlanish</label>
+          <select id="quickRepeat">
+            <option value="once">Bir martalik</option>
+            <option value="monthly">Har oy</option>
+          </select>
+        </div>
         <div class="field"><label for="quickCategory">Kategoriya</label><select id="quickCategory"></select></div>
         <div class="field"><label for="quickAmount">Summa (so‘m)</label><input id="quickAmount" type="number" min="1" step="1" placeholder="Masalan, 50000" required></div>
         <div class="field"><label for="quickDate">Sana</label><input id="quickDate" type="date" required></div>
-        <div class="field field-wide"><label for="quickNote">Izoh (ixtiyoriy)</label><input id="quickNote" maxlength="180" placeholder="Masalan, tushlik uchun"></div>
+        <div class="field field-wide"><label for="quickNote">Izoh (ixtiyoriy)</label><input id="quickNote" maxlength="180" placeholder="Masalan, ijara, oylik yoki qarz izohi"></div>
         <button class="button button-primary" type="submit">+ Hisobga qo‘shish</button>
       </form>
       <div class="two-col">
@@ -77,37 +115,59 @@
     </section>
 
     <section id="finance" class="panel">
-      <div class="section-heading"><div><p class="eyebrow">PUL OQIMI</p><h2>Moliya</h2></div></div>
+      <div class="section-heading"><div><p class="eyebrow">PUL OQIMI</p><h2>Moliya va reja</h2></div></div>
       <article class="content-card">
         <div class="section-heading compact">
-          <h3>Doimiy xarajat va kutilayotgan daromad</h3>
+          <h3>Doimiy va kutilayotgan rejalar</h3>
           <span class="subtle-tag">Sana bo‘yicha prognoz</span>
         </div>
-        <form id="recurringForm" class="form-card recurring-form">
-          <div class="field">
-            <label for="recType">Turi</label>
-            <select id="recType">
-              <option value="expense">Doimiy xarajat</option>
-              <option value="income">Kutilayotgan daromad</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="recTitle">Nomi</label>
-            <input id="recTitle" maxlength="80" placeholder="Masalan, Ijara yoki Oylik" required>
-          </div>
-          <div class="field">
-            <label for="recAmount">Summa (so‘m)</label>
-            <input id="recAmount" type="number" min="1" step="1" placeholder="Masalan, 1500000" required>
-          </div>
-          <div class="field">
-            <label for="recDate">Sana</label>
-            <input id="recDate" type="date" required>
-          </div>
-          <button class="button button-primary" type="submit">+ Qo‘shish</button>
-        </form>
         <div id="recurringList" class="entry-list empty">Hozircha rejalashtirilgan qayd yo‘q.</div>
       </article>
+
+      <article class="content-card">
+        <div class="section-heading compact">
+          <h3>Ortiqcha xarajat filtri (kutish ro‘yxati)</h3>
+          <span class="subtle-tag">24 soat o‘ylab ko‘rish</span>
+        </div>
+        <form id="impulseForm" class="form-card compact-form">
+          <div class="field">
+            <label for="impulseTitle">Nima xarid qilmoqchisiz?</label>
+            <input id="impulseTitle" maxlength="80" placeholder="Masalan, Yangi quloqchin" required>
+          </div>
+          <div class="field">
+            <label for="impulseAmount">Summa (so‘m)</label>
+            <input id="impulseAmount" type="number" min="1" step="1" placeholder="Masalan, 250000" required>
+          </div>
+          <button class="button button-secondary" type="submit">Kutishga qo‘y</button>
+        </form>
+        <div id="impulseList" class="entry-list empty">Kutilayotgan ortiqcha xaridlar yo‘q.</div>
+      </article>
+
       <div id="financeList" class="content-card entry-list empty">Moliyaviy yozuvlar hali yo‘q.</div>
+    </section>
+
+    <section id="savings" class="panel">
+      <div class="section-heading"><div><p class="eyebrow">INTIZOM VA ZAXIRA</p><h2>Jamg‘arma maqsadlari</h2></div></div>
+      <form id="goalForm" class="form-card recurring-form">
+        <div class="field">
+          <label for="goalName">Maqsad nomi</label>
+          <input id="goalName" maxlength="80" placeholder="Masalan, 3 oylik zaxira" required>
+        </div>
+        <div class="field">
+          <label for="goalTarget">Maqsad summasi (so‘m)</label>
+          <input id="goalTarget" type="number" min="1" step="1" placeholder="Masalan, 15000000" required>
+        </div>
+        <div class="field">
+          <label for="goalSaved">Hozirgi jamg‘arma (so‘m)</label>
+          <input id="goalSaved" type="number" min="0" step="1" value="0">
+        </div>
+        <div class="field">
+          <label for="goalTopup">Bugun qo‘shish (so‘m)</label>
+          <input id="goalTopup" type="number" min="0" step="1" placeholder="Ixtiyoriy">
+        </div>
+        <button class="button button-primary" type="submit">+ Saqlash</button>
+      </form>
+      <div id="goalsList" class="custom-grid empty">Hali jamg‘arma maqsadi qo‘shilmagan.</div>
     </section>
 
     <section id="daily" class="panel">
@@ -143,11 +203,11 @@
         <article class="summary-card"><span>Kundaliklar</span><strong id="reportDaily">0</strong></article>
       </div>
       <div class="content-card"><h3>Ma’lumotlarni eksport qilish</h3><p class="muted">CSV fayllari Excel va boshqa elektron jadvallarda ochiladi. To‘liq zaxira nusxasi JSON formatida yaratiladi.</p><div class="export-actions"><button id="csvFinance" class="button button-secondary">Moliya CSV</button><button id="csvDaily" class="button button-secondary">Kundalik CSV</button><button id="jsonExport" class="button button-primary">To‘liq JSON zaxira</button><label class="button button-secondary file-button">Zaxirani tiklash<input id="jsonImport" type="file" accept="application/json"></label></div></div>
-      <p class="privacy-note"><b>Maxfiylik:</b> ushbu 2.0 versiyada ma’lumotlar shu qurilmaning brauzer xotirasida saqlanadi. Brauzer ma’lumotlarini tozalashdan oldin zaxira nusxasini yuklab oling.</p>
+      <p class="privacy-note"><b>Maxfiylik:</b> ushbu 2.3 versiyada ma’lumotlar shu qurilmaning brauzer xotirasida saqlanadi. Brauzer ma’lumotlarini tozalashdan oldin zaxira nusxasini yuklab oling.</p>
     </section>
-    <footer>Hayot Hisobi · Shaxsiy foydalanish uchun · 2.0.0</footer>
+    <footer>Hayot Hisobi · Shaxsiy foydalanish uchun · 2.3.0</footer>
   </main>
   <div id="toast" role="status" aria-live="polite"></div>
-  <script src="app.js?v=2.0"></script>
+  <script src="app.js?v=2.3"></script>
 </body>
 </html>
