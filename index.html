@@ -7,7 +7,7 @@
   <meta name="description" content="Hayot Hisobi — şaxsiy hayot va hisob-kitob tizimi">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=6">
   <title>Hayot Hisobi</title>
 </head>
 <body>
@@ -23,8 +23,9 @@
   </header>
 
   <main class="container">
-    <section class="compact-bar" aria-label="Sana">
+    <section class="compact-bar" aria-label="Sana va rejim">
       <div class="date-pill" id="todayDate"></div>
+      <span class="subtle-tag" id="sleepPill">22:00 · DND</span>
     </section>
 
     <article id="finance-planner-card" class="content-card hero-visual-card" aria-label="Moliyaviy holat">
@@ -113,6 +114,6 @@
     <footer>Hayot Hisobi · Şaxsiy foydalanış uçun · 1.0.0</footer>
   </main>
   <div id="toast" role="status" aria-live="polite"></div>
-  <script src="app.js"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>
