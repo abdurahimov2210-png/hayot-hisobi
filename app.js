@@ -69,6 +69,12 @@ function csv(rows, headers) {
   return "\uFEFF" + [headers.map(quote).join(","), ...rows.map(r => r.map(quote).join(","))].join("\r\n");
 }
 
+function svgEl(tag, attrs = {}) {
+  const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+  return el;
+}
+
 function renderPlannerVisuals(fin) {
   const entries = Array.isArray(fin) ? fin : [];
   let inc = 0;
@@ -122,23 +128,34 @@ function renderSingleDonut(income, expense, delta) {
     },
   ];
 
+  svg.replaceChildren();
+  svg.appendChild(svgEl("circle", { cx, cy, r, fill: "none", stroke: "#30404d", "stroke-width": 22 }));
+
   let offset = 0;
-  const circles = parts.map(p => {
+  for (const p of parts) {
     const len = (p.value / total) * circ;
-    const seg = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${p.color}" stroke-width="22" stroke-dasharray="${len} ${circ}" stroke-dashoffset="${-offset}" transform="rotate(-90 ${cx} ${cy})" />`;
+    svg.appendChild(svgEl("circle", {
+      cx,
+      cy,
+      r,
+      fill: "none",
+      stroke: p.color,
+      "stroke-width": 22,
+      "stroke-dasharray": `${len} ${circ}`,
+      "stroke-dashoffset": -offset,
+      transform: `rotate(-90 ${cx} ${cy})`,
+    }));
     offset += len;
-    return seg;
-  }).join("");
+  }
 
   const centerText = delta >= 0 ? "Foydada" : "Qarzda";
-  const centerColor = delta >= 0 ? "#16835d" : "#c24d4d";
+  const centerColor = delta >= 0 ? "#63c69d" : "#f18b8b";
 
-  svg.innerHTML = `
-    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#e3e8ed" stroke-width="22" />
-    ${circles}
-    <text x="${cx}" y="${cy - 4}" text-anchor="middle" font-size="14" font-weight="700" fill="${centerColor}">${centerText}</text>
-    <text x="${cx}" y="${cy + 16}" text-anchor="middle" font-size="11" fill="#687684">${new Intl.NumberFormat("uz-UZ", { maximumFractionDigits: 0 }).format(Math.abs(delta))}</text>
-  `;
+  const t1 = svgEl("text", { x: cx, y: cy - 4, "text-anchor": "middle", "font-size": 14, "font-weight": 700, fill: centerColor });
+  t1.textContent = centerText;
+  const t2 = svgEl("text", { x: cx, y: cy + 16, "text-anchor": "middle", "font-size": 11, fill: "#a5b2bd" });
+  t2.textContent = new Intl.NumberFormat("uz-UZ", { maximumFractionDigits: 0 }).format(Math.abs(delta));
+  svg.append(t1, t2);
 
   if (legend) {
     legend.innerHTML = parts.map(p =>
@@ -157,15 +174,16 @@ function renderVectorTrajectory(byDay) {
   const padX = 40;
   const days = [...byDay.keys()].sort();
 
-  let html = `
-    <line x1="${padX}" y1="${midY}" x2="${w - padX}" y2="${midY}" stroke="#eab308" stroke-width="3" stroke-dasharray="6 4" />
-    <text x="14" y="${midY + 4}" font-size="12" font-weight="700" fill="#687684">0</text>
-  `;
+  svg.replaceChildren();
+  svg.appendChild(svgEl("line", {
+    x1: padX, y1: midY, x2: w - padX, y2: midY,
+    stroke: "#eab308", "stroke-width": 3, "stroke-dasharray": "6 4",
+  }));
+  const zeroLbl = svgEl("text", { x: 14, y: midY + 4, "font-size": 12, "font-weight": 700, fill: "#a5b2bd" });
+  zeroLbl.textContent = "0";
+  svg.appendChild(zeroLbl);
 
-  if (!days.length) {
-    svg.innerHTML = html;
-    return;
-  }
+  if (!days.length) return;
 
   let cum = 0;
   const pts = days.map((d, i) => {
@@ -187,19 +205,17 @@ function renderVectorTrajectory(byDay) {
     if ((p0.cum >= 0 && p1.cum < 0) || (p0.cum < 0 && p1.cum >= 0)) {
       const t = Math.abs(p0.cum) / (Math.abs(p0.cum) + Math.abs(p1.cum) || 1);
       const xm = p0.x + (p1.x - p0.x) * t;
-      html += `<line x1="${p0.x}" y1="${y0}" x2="${xm}" y2="${midY}" stroke="${p0.cum >= 0 ? "#16835d" : "#c24d4d"}" stroke-width="3.5" stroke-linecap="round" />`;
-      html += `<line x1="${xm}" y1="${midY}" x2="${p1.x}" y2="${y1}" stroke="${p1.cum >= 0 ? "#16835d" : "#c24d4d"}" stroke-width="3.5" stroke-linecap="round" />`;
+      svg.appendChild(svgEl("line", { x1: p0.x, y1: y0, x2: xm, y2: midY, stroke: p0.cum >= 0 ? "#63c69d" : "#f18b8b", "stroke-width": 3.5, "stroke-linecap": "round" }));
+      svg.appendChild(svgEl("line", { x1: xm, y1: midY, x2: p1.x, y2: y1, stroke: p1.cum >= 0 ? "#63c69d" : "#f18b8b", "stroke-width": 3.5, "stroke-linecap": "round" }));
     } else {
-      html += `<line x1="${p0.x}" y1="${y0}" x2="${p1.x}" y2="${y1}" stroke="${p1.cum >= 0 ? "#16835d" : "#c24d4d"}" stroke-width="3.5" stroke-linecap="round" />`;
+      svg.appendChild(svgEl("line", { x1: p0.x, y1: y0, x2: p1.x, y2: y1, stroke: p1.cum >= 0 ? "#63c69d" : "#f18b8b", "stroke-width": 3.5, "stroke-linecap": "round" }));
     }
   }
 
   for (const p of pts) {
     const y = midY - p.cum * scaleY;
-    html += `<circle cx="${p.x}" cy="${y}" r="4.5" fill="${p.cum >= 0 ? "#16835d" : "#c24d4d"}" />`;
+    svg.appendChild(svgEl("circle", { cx: p.x, cy: y, r: 4.5, fill: p.cum >= 0 ? "#63c69d" : "#f18b8b" }));
   }
-
-  svg.innerHTML = html;
 }
 
 async function render() {
@@ -254,4 +270,11 @@ function entryHTML(x, compact) {
 }
 
 function dailyPreview(x) {
-  return [["Vazn", x.weight ? x.weight + " kg" : "—"], ["Uyqu", x.sleep ? x.sleep + " soat" : "—"], ["İş", x.workHours ? x.workHours + " soat" : "—"], ["Kaloriya", x.calories ? x.calories + " kkal" : "
+  return [["Vazn", x.weight ? x.weight + " kg" : "—"], ["Uyqu", x.sleep ? x.sleep + " soat" : "—"], ["İş", x.workHours ? x.workHours + " soat" : "—"], ["Kaloriya", x.calories ? x.calories + " kkal" : "—"]]
+    .map(([a, b]) => `<div class="mini-stat"><span>${a}</span><b>${safe(b)}</b></div>`).join("");
+}
+
+function updateCategories() {
+  const income = $("quickType").value === "income";
+  const opts = income ? ["İş haqi", "Qöşimça daromad", "Sovğa", "Boşqa"] : ["Oziq-ovqat", "Transport", "Kiyim-keçak", "Ta’lim", "Soğliq", "Uy-rözğor", "Kommunal", "Boşqa"];
+  $("quickCategory").innerHTML = opts
