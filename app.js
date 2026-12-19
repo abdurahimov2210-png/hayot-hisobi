@@ -1,5 +1,5 @@
 const DB_NAME = "hayot-hisobi-db";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 let db;
 const $ = (id) => document.getElementById(id);
 const money = (n) => new Intl.NumberFormat("uz-UZ", { maximumFractionDigits: 0 }).format(n) + " söm";
@@ -33,6 +33,10 @@ function openDB() {
       if (!d.objectStoreNames.contains("customEntries")) {
         const s = d.createObjectStore("customEntries", { keyPath: "id", autoIncrement: true });
         s.createIndex("sectionId", "sectionId");
+      }
+      if (!d.objectStoreNames.contains("recurring")) {
+        const s = d.createObjectStore("recurring", { keyPath: "id", autoIncrement: true });
+        s.createIndex("date", "date");
       }
     };
     req.onsuccess = () => resolve(req.result);
@@ -75,35 +79,57 @@ function svgEl(tag, attrs = {}) {
   return el;
 }
 
-function renderPlannerVisuals(fin) {
+function renderPlannerVisuals(fin, recurring = []) {
   const entries = Array.isArray(fin) ? fin : [];
-  let inc = 0;
-  let exp = 0;
-  const byDay = new Map();
+  const plan = Array.isArray(recurring) ? recurring : [];
+
+  let actualInc = 0;
+  let actualExp = 0;
+  const actualByDay = new Map();
+  const plannedByDay = new Map();
 
   for (const item of entries) {
     const amt = Number(item.amount) || 0;
     const day = String(item.date || "").slice(0, 10);
-    if (item.type === "income") inc += amt;
-    else exp += amt;
+    if (item.type === "income") actualInc += amt;
+    else actualExp += amt;
 
     if (day) {
-      const prev = byDay.get(day) || { income: 0, expense: 0 };
+      const prev = actualByDay.get(day) || { income: 0, expense: 0 };
       if (item.type === "income") prev.income += amt;
       else prev.expense += amt;
-      byDay.set(day, prev);
+      actualByDay.set(day, prev);
     }
   }
 
-  const delta = inc - exp;
-  const badge = $("plannerDeltaBadge");
-  if (badge) {
-    const sign = delta > 0 ? "+" : "";
-    badge.textContent = `Delta: ${sign}${new Intl.NumberFormat("uz-UZ", { maximumFractionDigits: 0 }).format(delta)} söm`;
+  let plannedInc = 0;
+  let plannedExp = 0;
+  for (const item of plan) {
+    const amt = Number(item.amount) || 0;
+    const day = String(item.date || "").slice(0, 10);
+    if (item.type === "income") plannedInc += amt;
+    else plannedExp += amt;
+
+    if (day) {
+      const prev = plannedByDay.get(day) || { income: 0, expense: 0 };
+      if (item.type === "income") prev.income += amt;
+      else prev.expense += amt;
+      plannedByDay.set(day, prev);
+    }
   }
 
-  renderSingleDonut(inc, exp, delta);
-  renderVectorTrajectory(byDay);
+  const totalInc = actualInc + plannedInc;
+  const totalExp = actualExp + plannedExp;
+  const finalDelta = totalInc - totalExp;
+
+  const badge = $("plannerDeltaBadge");
+  if (badge) {
+    const sign = finalDelta > 0 ? "+" : "";
+    badge.textContent = `Prognoz: ${sign}${new Intl.NumberFormat("uz-UZ", { maximumFractionDigits: 0 }).format(finalDelta)} söm`;
+  }
+
+  renderSingleDonut(totalInc, totalExp, finalDelta);
+  renderVectorTrajectory(actualByDay, plannedByDay);
 }
 
 function renderSingleDonut(income, expense, delta) {
@@ -164,7 +190,7 @@ function renderSingleDonut(income, expense, delta) {
   }
 }
 
-function renderVectorTrajectory(byDay) {
+function renderVectorTrajectory(actualByDay, plannedByDay) {
   const svg = $("lifeTrajectorySvg");
   if (!svg) return;
 
@@ -172,7 +198,7 @@ function renderVectorTrajectory(byDay) {
   const h = 180;
   const midY = h / 2;
   const padX = 40;
-  const days = [...byDay.keys()].sort();
+  const days = [...new Set([...actualByDay.keys(), ...plannedByDay.keys()])].sort();
 
   svg.replaceChildren();
   svg.appendChild(svgEl("line", {
@@ -187,10 +213,12 @@ function renderVectorTrajectory(byDay) {
 
   let cum = 0;
   const pts = days.map((d, i) => {
-    const rec = byDay.get(d);
-    cum += rec.income - rec.expense;
+    const act = actualByDay.get(d) || { income: 0, expense: 0 };
+    const pln = plannedByDay.get(d) || { income: 0, expense: 0 };
+    const hasActual = actualByDay.has(d);
+    cum += (act.income + pln.income) - (act.expense + pln.expense);
     const x = padX + (days.length === 1 ? (w - padX * 2) / 2 : (i / (days.length - 1)) * (w - padX * 2));
-    return { x, cum, day: d };
+    return { x, cum, day: d, hasActual };
   });
 
   const maxAbs = Math.max(1, ...pts.map(p => Math.abs(p.cum)));
@@ -201,29 +229,49 @@ function renderVectorTrajectory(byDay) {
     const p1 = pts[i];
     const y0 = midY - p0.cum * scaleY;
     const y1 = midY - p1.cum * scaleY;
+    const isProjected = !p1.hasActual;
 
-    if ((p0.cum >= 0 && p1.cum < 0) || (p0.cum < 0 && p1.cum >= 0)) {
-      const t = Math.abs(p0.cum) / (Math.abs(p0.cum) + Math.abs(p1.cum) || 1);
-      const xm = p0.x + (p1.x - p0.x) * t;
-      svg.appendChild(svgEl("line", { x1: p0.x, y1: y0, x2: xm, y2: midY, stroke: p0.cum >= 0 ? "#63c69d" : "#f18b8b", "stroke-width": 3.5, "stroke-linecap": "round" }));
-      svg.appendChild(svgEl("line", { x1: xm, y1: midY, x2: p1.x, y2: y1, stroke: p1.cum >= 0 ? "#63c69d" : "#f18b8b", "stroke-width": 3.5, "stroke-linecap": "round" }));
-    } else {
-      svg.appendChild(svgEl("line", { x1: p0.x, y1: y0, x2: p1.x, y2: y1, stroke: p1.cum >= 0 ? "#63c69d" : "#f18b8b", "stroke-width": 3.5, "stroke-linecap": "round" }));
-    }
+    const attrs = {
+      x1: p0.x,
+      y1: y0,
+      x2: p1.x,
+      y2: y1,
+      stroke: isProjected ? "#83c2dc" : (p1.cum >= 0 ? "#63c69d" : "#f18b8b"),
+      "stroke-width": 3.5,
+      "stroke-linecap": "round",
+    };
+    if (isProjected) attrs["stroke-dasharray"] = "6 5";
+    svg.appendChild(svgEl("line", attrs));
   }
 
   for (const p of pts) {
     const y = midY - p.cum * scaleY;
-    svg.appendChild(svgEl("circle", { cx: p.x, cy: y, r: 4.5, fill: p.cum >= 0 ? "#63c69d" : "#f18b8b" }));
+    svg.appendChild(svgEl("circle", {
+      cx: p.x,
+      cy: y,
+      r: 4.5,
+      fill: p.hasActual ? (p.cum >= 0 ? "#63c69d" : "#f18b8b") : "#83c2dc",
+    }));
   }
 }
 
+function renderRecurringList(recurring) {
+  const el = $("recurringList");
+  if (!el) return;
+  const list = [...(Array.isArray(recurring) ? recurring : [])].sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")) || b.id - a.id);
+  el.className = "entry-list" + (list.length ? "" : " empty");
+  el.innerHTML = list.length
+    ? list.map(x => `<div class="entry-row"><div><div class="entry-title">${safe(x.title)}</div><div class="entry-meta">${dateLabel(x.date)} · ${x.type === "income" ? "Kutilayotgan daromad" : "Doimiy xarajat"}</div></div><div class="entry-amount ${x.type === "income" ? "positive" : "negative"}">${x.type === "income" ? "+" : "−"}${money(x.amount)}</div><button class="text-button" data-delete-recurring="${x.id}">Öçiriş</button></div>`).join("")
+    : "Hozirça rejalashtirilgan qayd yöq.";
+}
+
 async function render() {
-  const [fin, daily, sections, custom] = await Promise.all([
+  const [fin, daily, sections, custom, recurring] = await Promise.all([
     all("finance"),
     all("daily"),
     all("sections"),
     all("customEntries"),
+    all("recurring"),
   ]);
   const inc = fin.filter(x => x.type === "income").reduce((s, x) => s + x.amount, 0);
   const exp = fin.filter(x => x.type === "expense").reduce((s, x) => s + x.amount, 0);
@@ -231,6 +279,8 @@ async function render() {
   if ($("reportExpense")) $("reportExpense").textContent = money(exp);
   if ($("reportTransactions")) $("reportTransactions").textContent = fin.length;
   if ($("reportDaily")) $("reportDaily").textContent = daily.length;
+
+  renderRecurringList(recurring);
 
   const recent = [...fin].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id).slice(0, 6);
   $("recentFinance").className = "entry-list" + (recent.length ? "" : " empty");
@@ -258,7 +308,7 @@ async function render() {
       }).join("")
     : "Hali şaxsiy bölim yaratilmagan.";
 
-  renderPlannerVisuals(fin);
+  renderPlannerVisuals(fin, recurring);
 }
 
 function typeLabel(t) {
@@ -283,6 +333,7 @@ function updateCategories() {
 function setDates() {
   $("quickDate").value = today();
   $("dailyDate").value = today();
+  if ($("recDate")) $("recDate").value = today();
   $("todayDate").textContent = dateLabel(today());
 }
 
@@ -290,19 +341,20 @@ function switchTab(name) {
   document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
   document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id === name));
   if (name === "finance") {
-    all("finance").then(renderPlannerVisuals).catch(() => {});
+    Promise.all([all("finance"), all("recurring")]).then(([fin, rec]) => renderPlannerVisuals(fin, rec)).catch(() => {});
   }
 }
 
 async function exportJSON() {
   const data = {
     app: "Hayot Hisobi",
-    version: 1.1,
+    version: 1.2,
     exportedAt: new Date().toISOString(),
     finance: await all("finance"),
     daily: await all("daily"),
     sections: await all("sections"),
     customEntries: await all("customEntries"),
+    recurring: await all("recurring"),
   };
   download("hayot-hisobi-zaxira-" + today() + ".json", JSON.stringify(data, null, 2), "application/json");
 }
@@ -312,7 +364,8 @@ async function importJSON(file) {
   if (data.app !== "Hayot Hisobi" || !Array.isArray(data.finance) || !Array.isArray(data.daily) || !Array.isArray(data.sections) || !Array.isArray(data.customEntries)) {
     throw new Error("Zaxira fayli formati nötö‘g‘ri");
   }
-  for (const store of ["finance", "daily", "sections", "customEntries"]) {
+  const stores = ["finance", "daily", "sections", "customEntries", "recurring"];
+  for (const store of stores) {
     await new Promise((resolve, reject) => {
       const tx = db.transaction(store, "readwrite");
       tx.objectStore(store).clear();
@@ -324,6 +377,9 @@ async function importJSON(file) {
   for (const x of data.daily) await put("daily", x);
   for (const x of data.sections) await put("sections", x);
   for (const x of data.customEntries) await put("customEntries", x);
+  if (Array.isArray(data.recurring)) {
+    for (const x of data.recurring) await put("recurring", x);
+  }
   await render();
   toast("Zaxira nusxasi tiklandi");
 }
@@ -353,6 +409,28 @@ async function init() {
     await render();
     toast("Moliyaviy yozuv saqlandi");
   });
+
+  const recForm = $("recurringForm");
+  if (recForm) {
+    recForm.addEventListener("submit", async e => {
+      e.preventDefault();
+      const amount = Number($("recAmount").value);
+      const title = $("recTitle").value.trim();
+      const date = $("recDate").value;
+      if (!title || !date || !Number.isFinite(amount) || amount <= 0) return;
+      await add("recurring", {
+        type: $("recType").value,
+        title,
+        amount,
+        date,
+        createdAt: new Date().toISOString(),
+      });
+      e.target.reset();
+      $("recDate").value = today();
+      await render();
+      toast("Reja qöşildi");
+    });
+  }
 
   $("dailyForm").addEventListener("submit", async e => {
     e.preventDefault();
@@ -414,6 +492,12 @@ async function init() {
       await del("finance", Number(delFin.dataset.deleteFinance));
       await render();
       toast("Yozuv öçirildi");
+    }
+    const delRec = e.target.closest("[data-delete-recurring]");
+    if (delRec) {
+      await del("recurring", Number(delRec.dataset.deleteRecurring));
+      await render();
+      toast("Reja öçirildi");
     }
     const delDaily = e.target.closest("[data-delete-daily]");
     if (delDaily) {
