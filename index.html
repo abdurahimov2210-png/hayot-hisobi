@@ -23,28 +23,35 @@
   </header>
 
   <main class="container">
-    <section class="welcome">
-      <div>
-        <p class="eyebrow" id="todayLabel">BUGUNGI HOLAT</p>
-        <h1>Hayotingiz raqamlarda.</h1>
-        <p class="muted">Muhim ma’lumotlaringizni bir joyda qayd eting va kuzating.</p>
-      </div>
+    <section class="compact-bar" aria-label="Sana">
       <div class="date-pill" id="todayDate"></div>
     </section>
 
-    <section class="summary-grid" aria-label="Umumiy körsatkiçlar">
-      <article class="summary-card"><span>Moliyaviy balans</span><strong id="balance">0 söm</strong><small>Jami daromad − jami xarajat</small></article>
-      <article class="summary-card"><span>Daromad</span><strong id="income" class="positive">0 söm</strong><small>Barça kiritilgan tuşumlar</small></article>
-      <article class="summary-card"><span>Xarajat</span><strong id="expense" class="negative">0 söm</strong><small>Barça kiritilgan sarflar</small></article>
-      <article class="summary-card"><span>Bugungi qaydlar</span><strong id="recordCount">0</strong><small>Moliyaviy va kundalik yozuvlar</small></article>
-    </section>
+    <article id="finance-planner-card" class="content-card hero-visual-card" aria-label="Moliyaviy holat">
+      <div class="section-heading compact planner-header">
+        <h3>Moliyaviy holat</h3>
+        <span id="plannerDeltaBadge" class="subtle-tag">Delta: 0 söm</span>
+      </div>
 
-    <nav class="tabs" aria-label="Asosiy bölimlar">
+      <div class="visual-split">
+        <div class="single-donut-wrap">
+          <svg id="statusDonutSvg" viewBox="0 0 180 180" width="144" height="144" aria-label="Moliyaviy holat doirasi"></svg>
+          <div id="donutLegend" class="donut-legend"></div>
+        </div>
+
+        <div class="trajectory-wrap">
+          <svg id="lifeTrajectorySvg" viewBox="0 0 760 180" width="100%" preserveAspectRatio="xMidYMid meet" aria-label="Kunma-kun balans diagrammasi"></svg>
+          <div class="axis-caption">Vaqt / Kunlar o‘qi (0 — muvozanat)</div>
+        </div>
+      </div>
+    </article>
+
+    <nav class="tabs compact-tabs" aria-label="Asosiy bölimlar">
       <button class="tab active" data-tab="overview">Umumiy</button>
       <button class="tab" data-tab="finance">Moliya</button>
       <button class="tab" data-tab="daily">Kundalik</button>
-      <button class="tab" data-tab="custom">Şaxsiy bölimlar</button>
-      <button class="tab" data-tab="reports">Hisobotlar</button>
+      <button class="tab" data-tab="custom">Şaxsiy</button>
+      <button class="tab" data-tab="reports">Hisobot</button>
     </nav>
 
     <section id="overview" class="panel active">
@@ -65,22 +72,6 @@
 
     <section id="finance" class="panel">
       <div class="section-heading"><div><p class="eyebrow">PUL OQIMI</p><h2>Moliya</h2></div></div>
-      <article id="finance-planner-card" class="content-card">
-        <div class="section-heading compact planner-header">
-          <h3>Moliyaviy holat</h3>
-          <span id="plannerDeltaBadge" class="subtle-tag">Delta: 0</span>
-        </div>
-
-        <div class="single-donut-wrap">
-          <svg id="statusDonutSvg" viewBox="0 0 180 180" width="160" height="160" aria-label="Moliyaviy holat doirasi"></svg>
-          <div id="donutLegend" class="donut-legend"></div>
-        </div>
-
-        <div class="trajectory-wrap">
-          <svg id="lifeTrajectorySvg" viewBox="0 0 760 220" width="100%" preserveAspectRatio="xMidYMid meet" aria-label="Kunma-kun balans diagrammasi"></svg>
-          <div class="axis-caption">Vaqt / Kunlar o‘qi (0 — muvozanat)</div>
-        </div>
-      </article>
       <div id="financeList" class="content-card entry-list empty">Moliyaviy yozuvlar hali yöq.</div>
     </section>
 
